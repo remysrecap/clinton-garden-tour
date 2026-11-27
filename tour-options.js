@@ -1808,7 +1808,7 @@ window.tourOptions={
     "pan-king-door-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/8ebe1878b53087715d1a5378.webp",
     "pan-king-door-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/c02d45d6ba77ccd4aa8ea51e.webp",
     "pan-king-door-room-doors-closed.jpg": "p4k/0fd5d59378d565a99bfe499e.webp",
-    "pan-king-door.jpg": "p4k/2e9ad41a9565703ab8621867.webp",
+    "pan-king-door.jpg": "p4k/bef1e504292a9c2a6e792fdb.webp",
     "pan-king-foot-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/f01c6587d5fc0278c058dae4.webp",
     "pan-king-foot-cream-marble-plaster-mosaic.jpg": "p4k/b757c7193a6ac649814ce272.webp",
     "pan-king-foot-cream-marble.jpg": "p4k/aaed06cc730e6b46619c7dc8.webp",

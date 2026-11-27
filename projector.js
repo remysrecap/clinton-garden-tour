@@ -38,7 +38,7 @@ function bedroomProjector(isPanorama) {
                 mesh.renderOrder=1;root.add(mesh);joinery.push({mesh,single});
             }
             mask(left,713,0,.58,0,2.65);
-            for(const top of [1.165,1.601]){
+            for(const top of [1.165,1.601,2.037]){
                 mask(766,single?795:797,0,.182,top-.022,top);
                 if(single)mask(795,797,0,(wall-617.08)*unit,top-.022,top);
             }
