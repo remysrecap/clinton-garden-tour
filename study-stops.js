@@ -22,8 +22,8 @@ const gardenStudyStops={
       568
     ],
     "aim": [
-      564,
-      551
+      578,
+      585
     ],
     "near": [
       "hall",

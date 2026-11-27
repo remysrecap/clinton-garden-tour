@@ -34,7 +34,7 @@ screenControl.onchange=()=>setProjector(screenControl.value);
 const files=window.tourFiles||{};
 function asset(name){
  if(files[name])return files[name];
- if(name.startsWith('study-renders/'))return name;
+ if(name.startsWith('study-renders/'))return name+'?v=corner-1';
  const revision=window.tourOptions?.renderVersions?.[name];
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
 }
@@ -159,7 +159,7 @@ function refreshRoomLabels(){
     if(current)rooms.value=current;
 }
 function updateLayoutPhotos(){
-    for(const shot of ['study-room','study-reader-desk','study-wardrobe']){
+    for(const shot of ['study-room','study-reader-desk','study-wardrobe','study-wardrobe-interior']){
         const option=$('shots').querySelector('option[value="'+shot+'"]');
         option.hidden=option.disabled=!studying();
         if(option.disabled&&option.selected)$('shots').value='living';
@@ -374,7 +374,7 @@ function updatePhotoProjector(){
  photoLayer.renderer.render(photoLayer.scene,camera);
 }
 function showPhoto(){updatePhotoProjector();let v=$('shots').value;$('photo').src=v.startsWith('study-')&&studying()
- ?'study-renders/'+(v==='study-room'?studySelect.value:'option-2')+'-'+v.slice(6)+'.webp'
+ ?asset('study-renders/'+(v==='study-room'?studySelect.value:'option-2')+'-'+v.slice(6)+'.webp')
  :asset(optionAsset(v+'-render.jpg'));$('photo').alt=$('shots').selectedOptions[0].text+' eye-level Blender render'}
 $('openSettings').addEventListener('click',()=>{
  if(active)$('shots').value=studyStop(active)?({'murphy-entry':'study-wardrobe','murphy-foot':'study-reader-desk'}[active]||'study-room'):active.startsWith('murphy')?(oneBedroom()?'king':regularDouble?'double':folded?'murphy-closed':'murphy'):active.startsWith('king')?'king':['garden-seat','terrace','garden-path'].includes(active)?'garden':['kitchen','island','sink-aisle'].includes(active)?'kitchen':['bath','vanity'].includes(active)?'bath':'living';
@@ -392,7 +392,7 @@ function openModel(fromRoom=false){
     if(!frame.getAttribute('src')&&!frame.srcdoc){
         modelReady=false;
         if(window.modelDocument)frame.srcdoc=window.modelDocument;
-        else {const modelUrl=new URL('model-view.html',location.href);modelUrl.search=location.search;modelUrl.searchParams.set('v','20261127-sheet');frame.src=modelUrl.href;}
+        else {const modelUrl=new URL('model-view.html',location.href);modelUrl.search=location.search;modelUrl.searchParams.set('v','20261127-corner');frame.src=modelUrl.href;}
     }
     $('modelPanel').hidden=false;
     syncModel();

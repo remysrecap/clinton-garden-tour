@@ -327,7 +327,7 @@ function replacesStudyObstacle(cx,cz,hw,hd,mode){
 }
 function studyCollision(px,py){
  const [bx,by]=studyBed();
- const blocks=[[bx,by,33.5,45.5],[783.25,598.025,12.65,23.025],[759,599,9.7,9.4],[569.65,557.95,13.05,35.45],[583,608.95,26.2,12.05]];
+ const blocks=[[bx,by,33.5,45.5],[783.25,598.025,12.65,23.025],[759,599,9.7,9.4],[571.4,558.45,14.4,35.95],[583.4,608.2,26.4,13.8]];
  return blocks.some(([cx,cy,w,d])=>Math.abs(px-cx)<w+.12/unit&&Math.abs(py-cy)<d+.12/unit);
 }
 function clear(x,z){let px=x/unit+510,py=z/unit+400;if(!(px>50&&px<801&&py>283&&py<513||px>553&&px<802&&py>=510&&py<626||px>=794&&px<975&&py>418&&py<625))return false;if(studyActive()&&studyCollision(px,py))return false;return !apartment.walls.some(([cx,cz,w,d,v])=>(!studyActive()||!replacesStudyObstacle(cx,cz,w,d,v))&&collisionVisible(v)&&Math.abs(x-cx)<w+.12&&Math.abs(z-cz)<d+.12)}
