@@ -27,11 +27,16 @@ function bedroomProjector(isPanorama) {
     box(sheet,1.714,1.714*9/16,.001,0,-.709,-.0017,cloth);
     const bar=box(screen,1.779,.023,.022,0,-.123,0,caps);
     const blockers=[];
-    let wardrobe;
+    const joinery=[];
+    function mask(l,r,frontOffset,height,mid,depth){
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry((r-l)*unit,height,frontOffset*unit),depth);
+        mesh.renderOrder=1;root.add(mesh);
+        joinery.push({mesh,x:(l+r)/2,mid,frontOffset});
+    }
     if(isPanorama){
         const depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
-        wardrobe=new THREE.Mesh(new THREE.BoxGeometry((778-696)*unit,2.02,24.8*unit),depth);
-        wardrobe.renderOrder=1;root.add(wardrobe);
+        mask(665,713,.58/unit,2.65,1.325,depth);
+        mask(713,766,.397/unit,.082,.699,depth);
         for(const [xyz,tris,feature,door,variant] of window.projectorOcclusion){
             const geo=new THREE.BufferGeometry();
             geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));geo.setIndex(tris);
@@ -44,7 +49,7 @@ function bedroomProjector(isPanorama) {
     }
     function update(single,down,closed,bed='murphy'){
         screen.position.set((737-510)*unit,ceiling,((single?591:461)-400)*unit);
-        if(wardrobe)wardrobe.position.set((737-510)*unit,1.12,((single?621:491)-12.5-400)*unit);
+        for(const {mesh,x,mid,frontOffset} of joinery)mesh.position.set((x-510)*unit,mid,((single?623:496)-frontOffset/2-400)*unit);
         sheet.visible=down;bar.position.y=down?-1.338:-.123;
         for(const {mesh,door,feature,variant} of blockers){
             mesh.visible=(!variant||variant===bed&&!single)&&

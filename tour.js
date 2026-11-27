@@ -241,6 +241,10 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
   const dx=737-p.pos[0],dy=(oneBedroom()?591:461)-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2(.37,step*Math.hypot(dx,dy));
  }
+ if(!keepHeading&&id==='king-door'&&new URLSearchParams(location.search).get('look')==='built-in'){
+  const dx=717-p.pos[0],dy=(oneBedroom()?614:487)-p.pos[1];
+  yaw=Math.atan2(dx,-dy);pitch=Math.atan2(-.45,step*Math.hypot(dx,dy));
+ }
  if(!keepHeading&&outdoors(id)&&new URLSearchParams(location.search).get('look')==='second-bedroom'){
   yaw=Math.atan2(787-p.pos[0],p.pos[1]-543);pitch=-.13;
  }
