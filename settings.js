@@ -1,18 +1,34 @@
-(() => {
+const closeSettings = (() => {
     const dialog = document.getElementById('settings');
     const trigger = document.getElementById('openSettings');
-    const report = open => {
-        if (parent !== window) parent.postMessage({kind: 'model-settings-dialog', open}, '*');
-    };
+    let closing;
+
+    function close() {
+        if (closing) return closing;
+        if (!dialog.open) return Promise.resolve();
+        dialog.classList.add('settings-closing');
+        const motion = dialog.getAnimations().find(animation => animation.animationName === 'settings-leave');
+        closing = Promise.resolve(motion?.finished).catch(() => {}).then(() => {
+            dialog.close();
+            dialog.classList.remove('settings-closing');
+            trigger.setAttribute('aria-expanded', 'false');
+            closing = null;
+        });
+        return closing;
+    }
+
     trigger.addEventListener('click', () => {
+        if (dialog.open) return;
         dialog.showModal();
         dialog.scrollTop = 0;
-        report(true);
+        trigger.setAttribute('aria-expanded', 'true');
     });
-    dialog.addEventListener('close', () => {
-        report(false);
-        trigger.focus({preventScroll: true});
-    });
+    for (const type of ['submit', 'cancel']) {
+        dialog.addEventListener(type, event => {
+            event.preventDefault();
+            close();
+        });
+    }
     const outside = event => {
         const box = dialog.getBoundingClientRect();
         return event.clientX < box.left || event.clientX > box.right ||
@@ -23,14 +39,8 @@
         backdropPress = event.target === dialog && outside(event);
     });
     dialog.addEventListener('click', event => {
-        if (backdropPress && event.target === dialog && outside(event)) dialog.close();
+        if (backdropPress && event.target === dialog && outside(event)) close();
         backdropPress = false;
     });
-
-    const frame = document.getElementById('modelFrame');
-    if (frame) window.addEventListener('message', event => {
-        if (event.source === frame.contentWindow && event.data?.kind === 'model-settings-dialog') {
-            document.getElementById('return').hidden = event.data.open === true;
-        }
-    });
+    return close;
 })();

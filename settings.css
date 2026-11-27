@@ -92,3 +92,35 @@
   .settings-trigger { top: max(12px, env(safe-area-inset-top)); right: 12px; }
   footer nav { flex-wrap: wrap; justify-content: center; margin-inline: auto; }
 }
+
+#settings { --sheet-offset: 12px; --sheet-scale: .985; }
+#settings[open] { animation: settings-enter 210ms cubic-bezier(.2,.75,.25,1) both; }
+#settings[open]::backdrop { animation: settings-backdrop 190ms ease-out both; }
+#settings.settings-closing { animation: settings-leave 160ms ease-in both; }
+#settings.settings-closing::backdrop { animation: settings-backdrop-leave 160ms ease-in both; }
+@keyframes settings-enter {
+  from { opacity: 0; transform: translateY(var(--sheet-offset)) scale(var(--sheet-scale)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes settings-leave {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(var(--sheet-offset)) scale(var(--sheet-scale)); }
+}
+@keyframes settings-backdrop-leave { from { opacity: 1; } to { opacity: 0; } }
+@keyframes settings-backdrop { from { opacity: 0; } to { opacity: 1; } }
+.settings-actions, #settings #pad { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; margin: 0; }
+.settings-actions button, #settings #pad button {
+  min-height: 44px; border: 1px solid #d7d9cc; background: #f1f1e8;
+  color: #253c32; border-radius: 8px; padding: 8px 12px; font: inherit;
+}
+.settings-row select { min-width: 0; }
+#settings #rooms { max-width: 62%; }
+#settings [hidden] { display: none !important; }
+@media (max-width: 680px) {
+  #settings { --sheet-offset: 100%; --sheet-scale: 1; }
+  #settings[open] { animation-duration: 280ms; }
+  #settings.settings-closing { animation-duration: 220ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #settings[open], #settings[open]::backdrop { animation: none; }
+}
