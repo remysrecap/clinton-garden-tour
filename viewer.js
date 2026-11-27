@@ -244,7 +244,7 @@ canvas.onpointermove=e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.poi
  if(drag){let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(walking){yaw-=dx*.004;pitch=THREE.MathUtils.clamp(pitch+dy*.004,-1.25,1.2)}else{angle-=dx*.006;elevation=THREE.MathUtils.clamp(elevation+dy*.006,.2,1.52)}}drag=[e.clientX,e.clientY]};
 canvas.onpointerup=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pinch=0};
 canvas.onwheel=e=>{if(!walking){e.preventDefault();radius=THREE.MathUtils.clamp(radius*Math.exp(e.deltaY*.001),5,40)}};
-onkeydown=e=>{if(walking&&document.activeElement.tagName!=='SELECT'&&['w','s','a','d','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase())){e.preventDefault();keys.add(e.key.toLowerCase())}};onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>keys.clear();
+onkeydown=e=>{if(walking&&!$('settings').open&&document.activeElement.tagName!=='SELECT'&&['w','s','a','d','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase())){e.preventDefault();keys.add(e.key.toLowerCase())}};onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>keys.clear();
 for(const el of document.querySelectorAll('[data-k]')){el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(el.dataset.k)};el.onpointerup=el.onpointercancel=()=>keys.delete(el.dataset.k)}
 function collisionVisible(mode){
  if(!mode)return true;
