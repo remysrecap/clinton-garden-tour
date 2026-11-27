@@ -32,7 +32,7 @@ screenControl.onchange=()=>setProjector(screenControl.value);
 const files=window.tourFiles||{};
 function asset(name){
  if(files[name])return files[name];
- if(name.startsWith('study-renders/'))return name+'?v=slim-wardrobe-1';
+ if(name.startsWith('study-renders/'))return name+'?v=slim-wardrobe-2';
  const revision=window.tourOptions?.renderVersions?.[name];
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
 }
