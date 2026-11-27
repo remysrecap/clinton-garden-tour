@@ -20,7 +20,7 @@ const closeSettings = (() => {
     trigger.addEventListener('click', () => {
         if (dialog.open) return;
         dialog.showModal();
-        dialog.scrollTop = 0;
+        dialog.querySelector('.settings-body').scrollTop = 0;
         trigger.setAttribute('aria-expanded', 'true');
     });
     for (const type of ['submit', 'cancel']) {
