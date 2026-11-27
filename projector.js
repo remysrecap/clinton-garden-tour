@@ -35,7 +35,7 @@ function bedroomProjector(isPanorama) {
     }
     if(isPanorama){
         const depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
-        mask(665,713,.58/unit,2.65,1.325,depth);
+        mask(635.98,713,.58/unit,2.65,1.325,depth);
         mask(713,766,.397/unit,.082,.699,depth);
         for(const [xyz,tris,feature,door,variant] of window.projectorOcclusion){
             const geo=new THREE.BufferGeometry();
@@ -49,7 +49,11 @@ function bedroomProjector(isPanorama) {
     }
     function update(single,down,closed,bed='murphy'){
         screen.position.set((737-510)*unit,ceiling,((single?591:461)-400)*unit);
-        for(const {mesh,x,mid,frontOffset} of joinery)mesh.position.set((x-510)*unit,mid,((single?623:496)-frontOffset/2-400)*unit);
+        for(const {mesh,x,mid,frontOffset} of joinery){
+            const extra=single&&mid===1.325?10.98:0;
+            mesh.scale.x=extra?1+extra/(713-635.98):1;
+            mesh.position.set((x-extra/2-510)*unit,mid,((single?623:496)-frontOffset/2-400)*unit);
+        }
         sheet.visible=down;bar.position.y=down?-1.338:-.123;
         for(const {mesh,door,feature,variant} of blockers){
             mesh.visible=(!variant||variant===bed&&!single)&&

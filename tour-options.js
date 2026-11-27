@@ -926,7 +926,7 @@ window.tourOptions={
         "label": "King bedroom \u00b7 SW corner",
         "pos": [
           649,
-          484
+          454
         ],
         "aim": [
           718,
@@ -1563,8 +1563,8 @@ window.tourOptions={
       "king-corner-sw": {
         "label": "Bedroom \u00b7 SW corner",
         "pos": [
-          649,
-          610
+          651,
+          580
         ],
         "aim": [
           718,
@@ -1808,7 +1808,7 @@ window.tourOptions={
     "pan-king-door-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/b22be86863ec30fb57e65ea1.webp",
     "pan-king-door-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/8e74bcf028dd09f14c64f4af.webp",
     "pan-king-door-room-doors-closed.jpg": "p4k/0fd5d59378d565a99bfe499e.webp",
-    "pan-king-door.jpg": "p4k/ea9e7d6237bc5b858edb9304.webp",
+    "pan-king-door.jpg": "p4k/e6c85eba9be2cf3fb261b173.webp",
     "pan-king-foot-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/f01c6587d5fc0278c058dae4.webp",
     "pan-king-foot-cream-marble-plaster-mosaic.jpg": "p4k/b757c7193a6ac649814ce272.webp",
     "pan-king-foot-cream-marble.jpg": "p4k/aaed06cc730e6b46619c7dc8.webp",
@@ -1819,6 +1819,7 @@ window.tourOptions={
     "pan-king-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/6c1ea20b236c3b869f10355d.webp",
     "pan-king-room-doors-closed.jpg": "p4k/ca5e6303c2b43f02e0966d6d.webp",
     "pan-king-side-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/142c8f45c4c2dc4dc8e79cd7.webp",
+    "pan-king-side-cream-marble-room-doors-closed.jpg": "p4k/ca444d387444aaeb0c2d967c.webp",
     "pan-king-side-cream-marble.jpg": "p4k/c5858a2b57c60edbfbc66e67.webp",
     "pan-king-side-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/877e633c1d740579650e9723.webp",
     "pan-king-side-room-doors-closed.jpg": "p4k/3ae10d72f13d443006ed2e42.webp",
