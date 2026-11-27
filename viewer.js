@@ -161,7 +161,10 @@ function bathSurface(key,original,geo){
 const bathroomSpot=new THREE.PointLight(0xffe5c4,0,2.5,2);
 bathroomSpot.position.set(2.25,2.31,-.65);scene.add(bathroomSpot);
 const chromeFinish=new THREE.MeshStandardMaterial({color:0xc4c9cc,metalness:.85,roughness:.21});
-const parts=apartment.parts.map(([color,variant,wall,positions,indices,key,feature,door,darkDoorPull])=>{
+// Study meshes use the same material and geometry path as the exported apartment.
+const studyParts=gardenStudyFurniture.map(([key,color,positions,indices])=>
+ [color,'',false,positions,indices,key,'garden-study']);
+const parts=apartment.parts.concat(studyParts).map(([color,variant,wall,positions,indices,key,feature,door,darkDoorPull])=>{
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
  const original=finish(key,color,geo);
  bathSurface(key,original,geo);
@@ -170,12 +173,41 @@ const parts=apartment.parts.map(([color,variant,wall,positions,indices,key,featu
  const alternate=kitchenMaterial(darkDoorPull?'kitchen-dark':key==='Kitchen veined marble'?'kitchen-marble':feature,original,geo);
  const bathChrome=feature==='bathroom-chrome'?chromeFinish:null;
  const mesh=new THREE.Mesh(geo,original);
- mesh.castShadow=!['clearPane','Garden door glass','Shower clear glazing','Kitchen ribbed clear glass'].includes(key)&&!key.startsWith('frontStreet');mesh.receiveShadow=true;scene.add(mesh);return {mesh,variant,wall,feature,original,alternate,bathChrome,door,darkDoorPull};
+ mesh.castShadow=!['clearPane','Garden door glass','Shower clear glazing','Kitchen ribbed clear glass'].includes(key)&&!key.startsWith('frontStreet');mesh.receiveShadow=true;scene.add(mesh);
+ let linenCabinet=false;
+ if(feature==='two-bedroom'&&!wall&&!variant){
+   geo.computeBoundingBox();
+   const {min,max}=geo.boundingBox;
+   linenCabinet=min.x>=(554-510)*.020955&&max.x<=(627-510)*.020955&&min.z>(590-400)*.020955;
+ }
+ return {mesh,linenCabinet,variant,wall,feature,original,alternate,bathChrome,door,darkDoorPull};
 });
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0xe7e4d9}));ground.rotation.x=-Math.PI/2;ground.position.y=-.125;ground.receiveShadow=true;scene.add(ground);
 const rooms={'Living & dining':[315,458,103,372],Kitchen:[377,382,465,316],Entry:[382,490,570,433],Bathroom:[578,372,580,312],'King bedroom':[681,453,716,312],'Full bedroom':[681,606,715,520],Garden:[834,565,938,455]};
 let walking=false,angle=.05,elevation=.93,radius=19,yaw=0,pitch=0,drag=null;const keys=new Set();let layout='murphy',showLaundry=new URLSearchParams(location.search).get('laundry')==='show';const unit=3.3528/160;
 const params=new URLSearchParams(location.search);
+const studySelect=$('gardenStudy');
+function studyValue(value){return ['option-2','option-2b'].includes(value)?value:'existing'}
+let study=studyValue(params.get('study'));
+const studyActive=()=>study!=='existing'&&!singleBedroom;
+const studyBed=()=>study==='option-2'?[699,575]:[692,549.6];
+function frameStudy(){
+  walking=true;
+  camera.position.set((644-510)*unit,1.58,(569-400)*unit);
+  yaw=Math.atan2(92,-8);pitch=-.26;
+  $('rooms').value='Full bedroom';
+}
+studySelect.onchange=()=>{
+  study=studyValue(studySelect.value);
+  if(studyActive())frameStudy();
+  apply();
+  if(parent!==window)parent.postMessage({kind:'model-study-change',study},'*');
+  else {
+    const url=new URL(location.href);
+    if(study==='existing')url.searchParams.delete('study');else url.searchParams.set('study',study);
+    history.replaceState(null,'',url);
+  }
+};
 let kitchen=params.get('kitchen')==='cream-marble',singleBedroom=params.get('layout')==='one-bedroom';
 const projector=bedroomProjector(false);
 scene.add(projector.root);
@@ -214,13 +246,24 @@ function modelRoomLabels(){
  if([...select.options].some(option=>option.value===current))select.value=current;
 }
 modelRoomLabels();
-function apply(){if(walking&&!singleBedroom&&layout==='murphy'){const p=camera.position,px=p.x/unit+510,py=p.z/unit+400;if(px>674&&px<768&&py>501&&py<571){p.z=(593-400)*unit}}
- scene.background=walking?outside:new THREE.Color(0xe8e5db);for(const {mesh,variant,wall,feature,original,alternate,bathChrome,door,darkDoorPull} of parts){
+function apply(){
+ const studying=studyActive();
+ studySelect.value=study;
+ studySelect.disabled=singleBedroom;
+ $('layout').disabled=studying;
+ if(walking&&!studying&&!singleBedroom&&layout==='murphy'){const p=camera.position,px=p.x/unit+510,py=p.z/unit+400;if(px>674&&px<768&&py>501&&py<571){p.z=(593-400)*unit}}
+ scene.background=walking?outside:new THREE.Color(0xe8e5db);for(const {mesh,linenCabinet,variant,wall,feature,original,alternate,bathChrome,door,darkDoorPull} of parts){
    const bedroomVisible=feature==='one-bedroom'?singleBedroom:feature==='two-bedroom'?!singleBedroom:true;
    const kitchenVisible=feature==='kitchen-alternative'?kitchen:feature?.startsWith('kitchen-replace')?!kitchen:true;
    const bathVisible=feature==='bathroom-alternative'?bathroom:feature==='bathroom-original'?!bathroom:true;
-   mesh.visible=bedroomVisible&&kitchenVisible&&bathVisible&&(feature!=='laundry'||showLaundry)&&(feature!=='hall-decor'||showHallDecor)&&
-     ((variant==='ceiling'||variant==='street')?walking:!variant||(!singleBedroom&&variant===layout));
+   if(variant==='full'){
+     const sign=studying&&study==='option-2'?-1:1;
+     const [cx,cy]=studying?studyBed():[715,549];
+     mesh.rotation.y=sign<0?Math.PI:0;
+     mesh.position.set((cx-510-sign*(715-510))*unit,0,(cy-400-sign*(549-400))*unit);
+   }
+   mesh.visible=(!linenCabinet||!studying)&&(feature!=='garden-study'||studying)&&bedroomVisible&&kitchenVisible&&bathVisible&&(feature!=='laundry'||showLaundry)&&(feature!=='hall-decor'||showHallDecor)&&
+     ((variant==='ceiling'||variant==='street')?walking:!variant||(!singleBedroom&&variant===(studying?'full':layout)));
    mesh.material=kitchen&&darkDoorPull?alternate:(bathroom&&bathChrome)||(alternate&&(kitchen||feature==='kitchen-stool')?alternate:original);
    if(door)placeDoor(mesh,door);
    mesh.scale.y=wall&&!walking?.28:1;
@@ -235,7 +278,7 @@ function apply(){if(walking&&!singleBedroom&&layout==='murphy'){const p=camera.p
  $('bathroomFinish').value=bathroom?'plaster-mosaic':'original';
  bathroomSpot.intensity=bathroom?8:0;
  $('layout').hidden=singleBedroom;$('view').textContent=walking?'Apartment overview':'Walk inside';$('pad').hidden=!walking;$('hint').textContent=walking?'Drag to look · WASD or arrows to walk':'Drag to orbit · Scroll or pinch to zoom';}
-function jump(room){const corner=modelCornerPlan()[room];let [x,y,tx,ty]=corner?[...corner.pos,...corner.aim]:rooms[room];walking=true;camera.position.set((x-510)*unit,1.58,(y-400)*unit);yaw=Math.atan2(tx-x,y-ty);pitch=room==='Full bedroom'?-.54:room==='King bedroom'?-.34:-.16;apply();canvas.focus()}
+function jump(room){if(studyActive()&&room==='Full bedroom'){frameStudy();apply();canvas.focus();return}const corner=modelCornerPlan()[room];let [x,y,tx,ty]=corner?[...corner.pos,...corner.aim]:rooms[room];walking=true;camera.position.set((x-510)*unit,1.58,(y-400)*unit);yaw=Math.atan2(tx-x,y-ty);pitch=room==='Full bedroom'?-.54:room==='King bedroom'?-.34:-.16;apply();canvas.focus()}
 function overview(){walking=false;angle=.05;elevation=.93;radius=19;$('rooms').value='';keys.clear();apply()}
 $('layout').onchange=e=>{layout=e.target.value;apply();if(parent!==window)parent.postMessage({kind:'model-bed-change',folded:layout==='stowed',regularDouble:layout==='full'},'*')};$('rooms').onchange=e=>{if(e.target.value)jump(e.target.value)};
 $('view').onclick=()=>{if(walking)overview();else{$('rooms').value='Entry';jump('Entry')}};$('reset').onclick=overview;
@@ -254,14 +297,27 @@ function collisionVisible(mode){
  return (!singleBedroom&&mode===layout)||(mode==='laundry'&&showLaundry)
    ||(mode==='one-bedroom'&&singleBedroom)||(mode==='two-bedroom'&&!singleBedroom);
 }
-function clear(x,z){let px=x/unit+510,py=z/unit+400;if(!(px>50&&px<801&&py>283&&py<513||px>553&&px<802&&py>=510&&py<626||px>=794&&px<975&&py>418&&py<625))return false;return !apartment.walls.some(([cx,cz,w,d,v])=>collisionVisible(v)&&Math.abs(x-cx)<w+.12&&Math.abs(z-cz)<d+.12)}
+// Only the removable linen cabinet and its doors disappear. The plaster returns
+// at (632.5,599.5) and (623,614.5) are structural and stay solid in both plans.
+function replacesStudyObstacle(cx,cz,hw,hd,mode){
+ if(mode==='full'||mode==='murphy'||mode==='stowed')return true;
+ if(mode!=='two-bedroom')return false;
+ const x=cx/unit+510,y=cz/unit+400;
+ return x>=554&&x<=627&&y>=591&&y<=621&&!(hw/unit>10&&hd/unit>5);
+}
+function studyCollision(px,py){
+ const [bx,by]=studyBed();
+ const blocks=[[bx,by,33.5,45.5],[783.5,602,13.5,19],[758,603,10,10.5],[561.5,557.5,5.5,37.5],[583,609,26,12]];
+ return blocks.some(([cx,cy,w,d])=>Math.abs(px-cx)<w+.12/unit&&Math.abs(py-cy)<d+.12/unit);
+}
+function clear(x,z){let px=x/unit+510,py=z/unit+400;if(!(px>50&&px<801&&py>283&&py<513||px>553&&px<802&&py>=510&&py<626||px>=794&&px<975&&py>418&&py<625))return false;if(studyActive()&&studyCollision(px,py))return false;return !apartment.walls.some(([cx,cz,w,d,v])=>(!studyActive()||!replacesStudyObstacle(cx,cz,w,d,v))&&collisionVisible(v)&&Math.abs(x-cx)<w+.12&&Math.abs(z-cz)<d+.12)}
 let modelVisible=true,modelFrameId=0;
 const clock=new THREE.Clock();function render(){modelFrameId=0;if(!modelVisible||document.hidden)return;modelFrameId=requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);if(walking){const down=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=down('w','arrowup')-down('s','arrowdown'),r=down('d','arrowright')-down('a','arrowleft');let speed=1.6*dt/Math.max(1,Math.hypot(f,r));let p=camera.position,x=p.x+speed*(Math.sin(yaw)*f+Math.cos(yaw)*r),z=p.z+speed*(-Math.cos(yaw)*f+Math.sin(yaw)*r);if(clear(x,p.z))p.x=x;if(clear(p.x,z))p.z=z;camera.lookAt(p.x+Math.sin(yaw)*Math.cos(pitch),p.y+Math.sin(pitch),p.z-Math.cos(yaw)*Math.cos(pitch))}else{let dist=radius*Math.max(1,1.72/camera.aspect);camera.position.set(Math.sin(angle)*Math.cos(elevation)*dist,Math.sin(elevation)*dist,1.25+Math.cos(angle)*Math.cos(elevation)*dist);camera.lookAt(0,0,1.25)}renderer.render(scene,camera)}
 function resumeModel(){
  if(modelVisible&&!document.hidden&&!modelFrameId){clock.getDelta();modelFrameId=requestAnimationFrame(render)}
 }
 document.addEventListener('visibilitychange',resumeModel);
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}onresize=resize;resize();overview();render();
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}onresize=resize;resize();if(studyActive()){frameStudy();apply()}else overview();render();
 
 $('showRender').onclick=()=>{
  const useHiddenRender=!showLaundry&&window.laundryViews?.includes('living-render.jpg');
@@ -307,6 +363,8 @@ window.addEventListener('message',e=>{
  modelVisible=e.data.visible!==false;
  if(!modelVisible)keys.clear();
  resumeModel();
+ const previousStudy=study;
+ study=studyValue(e.data.study);
  layout=e.data.regularDouble?'full':e.data.folded?'stowed':'murphy';
  screenDown=e.data.projector==='down';
  showLaundry=e.data.showLaundry===true;
@@ -317,6 +375,7 @@ window.addEventListener('message',e=>{
  const nextBedroom=e.data.unitLayout==='one-bedroom';
  if(singleBedroom!==nextBedroom){singleBedroom=nextBedroom;modelRoomLabels();}
  $('layout').value=layout;
+ if(studyActive()&&(previousStudy!==study||e.data.focusStudy))frameStudy();
  const start=e.data.start;
  if(start&&[start.x,start.y,start.yaw,start.pitch].every(Number.isFinite)){
    walking=true;
