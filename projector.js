@@ -28,15 +28,19 @@ function bedroomProjector(isPanorama) {
     const bar=box(screen,1.779,.023,.022,0,-.123,0,caps);
     const blockers=[];
     const joinery=[];
-    function mask(l,r,frontOffset,height,mid,depth){
-        const mesh=new THREE.Mesh(new THREE.BoxGeometry((r-l)*unit,height,frontOffset*unit),depth);
-        mesh.renderOrder=1;root.add(mesh);
-        joinery.push({mesh,x:(l+r)/2,mid,frontOffset});
-    }
     if(isPanorama){
         const depth=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
-        mask(635.98,713,.58/unit,2.65,1.325,depth);
-        mask(713,766,.397/unit,.082,.699,depth);
+        for(const single of [false,true]){
+            const left=single?625:635.98, wall=single?623:496;
+            function mask(l,r,near,far,bottom,top){
+                const mesh=new THREE.Mesh(new THREE.BoxGeometry((r-l)*unit,top-bottom,far-near),depth);
+                mesh.position.set(((l+r)/2-510)*unit,(bottom+top)/2,(wall-400)*unit-(far+near)/2);
+                mesh.renderOrder=1;root.add(mesh);joinery.push({mesh,single});
+            }
+            mask(left,713,0,.58,0,2.65);
+            for(const top of [.741,1.165,1.601])mask(766,788,0,.202,top-.022,top);
+            mask(713,766,0,.397,.658,.740);
+        }
         for(const [xyz,tris,feature,door,variant] of window.projectorOcclusion){
             const geo=new THREE.BufferGeometry();
             geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));geo.setIndex(tris);
@@ -49,11 +53,7 @@ function bedroomProjector(isPanorama) {
     }
     function update(single,down,closed,bed='murphy'){
         screen.position.set((737-510)*unit,ceiling,((single?591:461)-400)*unit);
-        for(const {mesh,x,mid,frontOffset} of joinery){
-            const extra=single&&mid===1.325?10.98:0;
-            mesh.scale.x=extra?1+extra/(713-635.98):1;
-            mesh.position.set((x-extra/2-510)*unit,mid,((single?623:496)-frontOffset/2-400)*unit);
-        }
+        for(const item of joinery)item.mesh.visible=item.single===single;
         sheet.visible=down;bar.position.y=down?-1.338:-.123;
         for(const {mesh,door,feature,variant} of blockers){
             mesh.visible=(!variant||variant===bed&&!single)&&
