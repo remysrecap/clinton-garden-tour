@@ -2065,7 +2065,7 @@ window.tourOptions={
     "corners/pan-kitchen-corner-sw-no-laundry-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/68a91a1b2f0db309b04714c7.webp",
     "corners/pan-kitchen-corner-sw-no-laundry-one-bedroom.jpg": "p4k/c8c242930ce0af94add211d5.webp",
     "corners/pan-kitchen-corner-sw-no-laundry.jpg": "p4k/8675b442c76d8c78a7554c3d.webp",
-    "corners/pan-living-corner-ne-no-laundry-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/25d12ce00d9c137cca3d6123.webp",
+    "corners/pan-living-corner-ne-no-laundry-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/4673baa3e27a71cf81f7b693.webp",
     "corners/pan-living-corner-ne-no-laundry-one-bedroom-cream-marble-plaster-mosaic-plain-hall.jpg": "p4k/ba600038c01bc81e4ee455bb.webp",
     "corners/pan-living-corner-ne-no-laundry-one-bedroom.jpg": "p4k/7baa04f1258a1ea72f9a4daa.webp",
     "corners/pan-living-corner-ne-no-laundry.jpg": "p4k/5662cf8008e444512efff609.webp",
