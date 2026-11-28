@@ -30,13 +30,17 @@ function createDimensionPicker(data) {
     }
     return {group, condition, box, mesh};
   });
-  let previousFile, visible;
+  let previousFile, previousMask, visible;
   const point = new THREE.Vector3(), hits = [];
-  return (raycaster, file, limit = Infinity) => {
+  function pick(raycaster, file, limit = Infinity) {
     if (file !== previousFile) {
       const flags = dimensionFlags(file);
       const enabled = data.conditions.map(tags => tags.every(t => flags.has(t)));
-      visible = parts.filter(part => enabled[part.condition]);
+      const mask = enabled.map(Number).join('');
+      if (mask !== previousMask) {
+        visible = parts.filter(part => enabled[part.condition]);
+        previousMask = mask;
+      }
       previousFile = file;
     }
     let nearest = limit, selected = -1;
@@ -56,7 +60,93 @@ function createDimensionPicker(data) {
       }
     }
     return data.groups[selected];
-  };
+  }
+  // Both picking and highlighting use this same filtered set, including occluders.
+  pick.visibleParts = () => visible;
+  pick.groupIndex = hit => data.groups.indexOf(hit);
+  return pick;
+}
+
+// Batch the active configuration into one depth pass and one tinted draw range.
+// Every selected furniture component shares its group, including legs and rails.
+function buildDimensionSurface(parts) {
+  const positions = [], indices = [], ranges = new Map();
+  const boxFaces = [0,2,3,0,3,1,4,5,7,4,7,6,0,1,5,0,5,4,
+                    2,6,7,2,7,3,0,4,6,0,6,2,1,3,7,1,7,5];
+  for (const {group, mesh, box} of [...parts].sort((a,b) => a.group-b.group)) {
+    const offset = positions.length / 3;
+    const first = indices.length;
+    if (mesh) {
+      for (const v of mesh.geometry.attributes.position.array) positions.push(v);
+      for (const i of mesh.geometry.index.array) indices.push(offset+i);
+    } else {
+      for (let i=0; i<8; i++) positions.push(
+        (i&1 ? box.max : box.min).x, (i&2 ? box.max : box.min).y, (i&4 ? box.max : box.min).z);
+      for (const i of boxFaces) indices.push(offset+i);
+    }
+    if (!ranges.has(group)) ranges.set(group,{start:first,count:0});
+    ranges.get(group).count += indices.length-first;
+  }
+  const depth = new THREE.BufferGeometry();
+  depth.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  depth.setIndex(indices);
+  const fill = new THREE.BufferGeometry();
+  fill.setAttribute('position',depth.attributes.position);
+  fill.setIndex(depth.index);
+  return {depth,fill,ranges};
+}
+
+function createDimensionHighlight(projector) {
+  const scene = new THREE.Scene(), room = new THREE.Group();
+  scene.add(room);
+  const depthMaterial = new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false});
+  const tint = new THREE.MeshBasicMaterial({
+    color:0x429f95, transparent:true, opacity:.37, depthWrite:false,
+    side:THREE.DoubleSide, toneMapped:false
+  });
+  tint.forceSinglePass = true;
+  // The projector is drawn live over the panorama. Copy its current pose into the
+  // depth pass so a lowered screen also masks the highlighted joinery behind it.
+  const screenMasks = new Map();
+  projector.screen.traverse(part => {
+    if (!part.isMesh) return;
+    const mask = new THREE.Mesh(part.geometry,depthMaterial);
+    mask.matrixAutoUpdate=false;
+    screenMasks.set(part,mask);
+    scene.add(mask);
+  });
+  let previousParts, surface;
+  function select(parts, group, eye) {
+    if (parts !== previousParts) {
+      if (surface) {
+        room.clear(); surface.depth.dispose(); surface.fill.dispose();
+      }
+      surface=buildDimensionSurface(parts);
+      room.add(new THREE.Mesh(surface.depth,depthMaterial),new THREE.Mesh(surface.fill,tint));
+      previousParts=parts;
+    }
+    const {start,count}=surface.ranges.get(group);
+    surface.fill.setDrawRange(start,count);
+    room.position.copy(eye).negate();
+  }
+  function render(renderer,camera) {
+    for (const mask of screenMasks.values()) mask.visible=false;
+    if (projector.root.visible) projector.screen.traverseVisible(part => {
+      const mask=screenMasks.get(part);
+      if (mask) {
+        mask.visible=true;
+        mask.matrix.copy(part.matrixWorld);
+        mask.matrixWorldNeedsUpdate=true;
+      }
+    });
+    const autoClear=renderer.autoClear;
+    renderer.autoClear=false;
+    try {
+      renderer.clearDepth();
+      renderer.render(scene,camera);
+    } finally { renderer.autoClear=autoClear; }
+  }
+  return {select,render};
 }
 
 function dimensionLength(mm) {
@@ -77,14 +167,17 @@ function dimensionText([name, bounds]) {
   return [measure('Length',long), measure('Width',short), measure(slab ? 'Thickness' : 'Height',h)].join(' · ');
 }
 
-function installDimensions({canvas, camera, preview, current, screenDistance, saveEnabled}) {
+function installDimensions({canvas, camera, preview, current, screenDistance, saveEnabled, projector, requestDraw}) {
   const toggle = document.getElementById('showDimensions');
   const tip = document.getElementById('dimensionTip');
   const help = document.getElementById('dimensionHelp');
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let pick, loading, scheduled = false, cursor, touch, selected;
+  let pick, highlight, loading, scheduled = false, cursor, touch, selected;
   const hint = 'Hover or tap an item. With the tour focused, press Enter to measure the center.';
-  function hide() { tip.hidden = true; selected = null; }
+  function hide() {
+    tip.hidden = true;
+    if (selected) { selected = null; requestDraw(); }
+  }
   function clear() { cursor = touch = null; hide(); }
   function drawTip() {
     scheduled = false;
@@ -101,7 +194,10 @@ function installDimensions({canvas, camera, preview, current, screenDistance, sa
     if (hit !== selected) {
       tip.children[0].textContent = hit[0];
       tip.children[1].textContent = dimensionText(hit);
+      highlight ??= createDimensionHighlight(projector);
+      highlight.select(pick.visibleParts(),pick.groupIndex(hit),view.eye);
       selected = hit;
+      requestDraw();
     }
     tip.hidden = false;
     const left = Math.max(8, Math.min(x + 14, rect.width - tip.offsetWidth - 8));
@@ -163,5 +259,5 @@ function installDimensions({canvas, camera, preview, current, screenDistance, sa
   document.getElementById('openSettings').addEventListener('click', clear);
   toggle.checked = new URLSearchParams(location.search).get('dimensions') === 'on';
   if (toggle.checked) enable();
-  return {refresh, clear};
+  return {refresh, clear, render(renderer) { if (selected) highlight.render(renderer,camera); }};
 }

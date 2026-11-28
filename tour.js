@@ -313,7 +313,7 @@ $('roomDoors').onclick=()=>setDoorPosition(doorPosition==='closed'?'open':'close
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
 const preview=$('preview');
 if (typeof installDimensions==='function') {
- measurements=installDimensions({canvas, camera:cam, preview,
+ measurements=installDimensions({canvas, camera:cam, preview, projector, requestDraw,
   current(){
    if(awaiting || !active || !showingFile)return null;
    const [x,y]=viewpoint(active).pos;
@@ -337,7 +337,7 @@ new ResizeObserver(resize).observe(preview);
 window.addEventListener('resize',resize);
 resize();
 const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
- for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam);measurements?.refresh()}
+ for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam);measurements?.render(renderer);measurements?.refresh()}
 function visitFromHash(){
  let id=location.hash.slice(1);
  if(studying()&&optionData.corners?.two?.[id]?.room==='murphy')id='murphy';

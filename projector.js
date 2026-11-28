@@ -80,5 +80,5 @@ function bedroomProjector(isPanorama) {
         });
         return distance;
     }
-    return {root,update,pickDistance,setEye(x,y,z=1.6){root.position.set(-(x-510)*unit,-z,-(y-400)*unit)}};
+    return {root,screen,update,pickDistance,setEye(x,y,z=1.6){root.position.set(-(x-510)*unit,-z,-(y-400)*unit)}};
 }
