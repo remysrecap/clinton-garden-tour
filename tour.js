@@ -217,7 +217,8 @@ function panoramaFile(id){
  const bed=!oneBedroom()&&alternateViews.has(id)?(regularDouble?'-double':folded?'-closed':''):'';
  return cornerImage(id)||optionAsset('pan-'+id+bed+'.jpg');
 }
-let showingUrl='';
+let showingUrl='', showingFile='';
+let measurements;
 if(['localhost','127.0.0.1'].includes(location.hostname)){
  setInterval(async()=>{
   if(!active||awaiting||document.hidden)return;
@@ -233,10 +234,10 @@ function textureFor(id){const url=asset(id);if(!cache.has(url))cache.set(url,loa
 async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  id=optionData.corners?.two?.[id]?.near[0]||optionData.corners?.one?.[id]?.near[0]||id;
  if(!points[id])return;
- }requestedView=id;stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
+ }requestedView=id;measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
- refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const t=await textureFor(image);if(seq!==request)return;sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const t=await textureFor(image);if(seq!==request)return;sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
  if(!keepHeading&&id==='king-door'&&new URLSearchParams(location.search).get('look')==='screen'){
   const dx=737-p.pos[0],dy=(oneBedroom()?591:461)-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2(.37,step*Math.hypot(dx,dy));
@@ -311,6 +312,17 @@ canvas.onkeydown=e=>{const k=e.key;if(k.startsWith('Arrow')){requestDraw();stopG
 $('roomDoors').onclick=()=>setDoorPosition(doorPosition==='closed'?'open':'closed');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
 const preview=$('preview');
+if (typeof installDimensions==='function') {
+ measurements=installDimensions({canvas, camera:cam, preview,
+  current(){
+   if(awaiting || !active || !showingFile)return null;
+   const [x,y]=viewpoint(active).pos;
+   return {file:showingFile, eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step)};
+  },
+  saveEnabled:on=>saveOption('dimensions',on?'on':'off','off'),
+  screenDistance:ray=>projector.pickDistance(ray)
+ });
+}
 function resize(){
  const width=preview.clientWidth,height=preview.clientHeight;
  if(!width||!height)return;
@@ -325,7 +337,7 @@ new ResizeObserver(resize).observe(preview);
 window.addEventListener('resize',resize);
 resize();
 const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
- for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam)}
+ for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam);measurements?.refresh()}
 function visitFromHash(){
  let id=location.hash.slice(1);
  if(studying()&&optionData.corners?.two?.[id]?.room==='murphy')id='murphy';

@@ -70,5 +70,15 @@ function bedroomProjector(isPanorama) {
             mesh.position.set(slide?(shut?slide:0):x-(c*x+s*z),0,slide?0:z-(-s*x+c*z));
         }
     }
-    return {root,update,setEye(x,y,z=1.6){root.position.set(-(x-510)*unit,-z,-(y-400)*unit)}};
+    function pickDistance(raycaster){
+        if(!root.visible)return Infinity;
+        let distance=Infinity;
+        screen.traverseVisible(part=>{
+            if(!part.isMesh)return;
+            const hits=raycaster.intersectObject(part,false);
+            if(hits.length)distance=Math.min(distance,hits[0].distance);
+        });
+        return distance;
+    }
+    return {root,update,pickDistance,setEye(x,y,z=1.6){root.position.set(-(x-510)*unit,-z,-(y-400)*unit)}};
 }

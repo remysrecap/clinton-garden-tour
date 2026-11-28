@@ -157,3 +157,23 @@ body {
   #preview { transition: none; }
   #settings[open], #settings[open]::backdrop { animation: none; }
 }
+
+#dimensionHelp {
+  margin: 0 0 12px;
+  color: #526054;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+#dimensionTip {
+  position: absolute; top: 0; left: 0;
+  z-index: 1; pointer-events: none;
+  width: max-content; max-width: calc(100% - 16px);
+  box-sizing: border-box; padding: 10px 13px;
+  border: 1px solid #ffffff40; border-radius: 10px;
+  background: #202920f2; color: white;
+  box-shadow: 0 4px 18px #10171038;
+  font: 500 13px/1.45 -apple-system, BlinkMacSystemFont, sans-serif;
+}
+#dimensionTip strong, #dimensionTip span, #dimensionTip small { display: block; }
+#dimensionTip strong { font-size: 14px; }
+#dimensionTip small { color: #d0d8cb; margin-top: 2px; }
