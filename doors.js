@@ -81,6 +81,7 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
   let overrides=Object.fromEntries(stateParam.split(',').filter(k=>/^[\w-]+:[oc]$/.test(k)).map(k=>{
     const [id,s]=k.split(':');return [id,s==='c'?'closed':'open'];
   }));
+  delete overrides.entry; // Older links could swing the front door.
   let doorways=new Map();
   let picker, view, token=0, ready=false, parts=[], staticParts=[], active=[], changed=[], depthGeometry;
   let visibleStates={}, baseStates={}, panelTextures=new Map(), fullPhoto=null;
@@ -138,7 +139,7 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
   function setVisible(value) {
     for (const b of buttons.values()) {
       b.hidden=true;
-      if (b.frontActions) {b.frontActions.hidden=true;delete b.frontActions.dataset.pointed;}
+      delete b.dataset.pointed;
     }
     ready=value;
   }
@@ -149,20 +150,19 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
   }
   function buttonFor(id) {
     if (!buttons.has(id)) {
-      const b=document.createElement('button');b.type='button';b.className='door-action';
-      b.hidden=true;const icon=doorIcon();
-      const label=document.createElement('span');b.append(icon,label);
-      b.addEventListener('click',()=>toggle(id));
+      let b;
       if (id==='entry') {
-        const group=document.createElement('div');group.className='front-door-actions';group.hidden=true;
-        const street=document.createElement('a');
-        // NYC GeoSearch address point for 375 Clinton Street, Brooklyn. Google
-        // selects the nearest available street panorama and faces the address.
-        street.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.683816%2C-73.997228';
-        street.target='_blank';street.rel='noopener noreferrer';street.textContent='Street View ↗';
-        street.setAttribute('aria-label','Open Google Street View at 375 Clinton Street, Brooklyn (new tab)');
-        group.append(b,street);holder.append(group);b.frontActions=group;
-      } else holder.append(b);
+        b=document.createElement('a');b.className='front-street-view';
+        b.href='https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.683816%2C-73.997228';
+        b.addEventListener('pointerleave',clearHover);
+        b.target='_blank';b.rel='noopener noreferrer';b.textContent='Street View ↗';
+        b.setAttribute('aria-label','Open Google Street View at 375 Clinton Street, Brooklyn (new tab)');
+      } else {
+        b=document.createElement('button');b.type='button';b.className='door-action';
+        b.append(doorIcon(),document.createElement('span'));
+        b.addEventListener('click',()=>toggle(id));
+      }
+      b.hidden=true;b.dataset.door=id;holder.append(b);
       buttons.set(id,b);
     }
     return buttons.get(id);
@@ -272,10 +272,12 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
         }
       }
       for (const [id,{leaves,label}] of doorways) {
-        const b=buttonFor(id),open=leaves.some(leaf=>visibleStates[leaf]!=='closed');
+        const b=buttonFor(id);
+        if (id==='entry') continue;
+        const open=leaves.some(leaf=>visibleStates[leaf]!=='closed');
         const action=open?'Close':'Open';
         b.title=action+' '+label.toLowerCase();b.setAttribute('aria-label',b.title);
-        b.lastElementChild.textContent=action;b.dataset.action=action.toLowerCase();b.dataset.door=id;
+        b.lastElementChild.textContent=action;b.dataset.action=action.toLowerCase();
       }
       updateSightlines();
       ready=true;onPosesChanged?.();requestDraw();return true;
@@ -330,14 +332,12 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
       let x=(1+tmp.x)*width/2,y=(1-tmp.y)*height/2;
       const b=buttons.get(id);
       b.hidden=tmp.z<0 || tmp.z>1 || x<12 || x>width-12 || y<20 || y>height-20;
-      if (b.frontActions) b.frontActions.hidden=b.hidden;
       if (b.hidden)continue;
       for (const pos of occupied) if (Math.abs(x-pos.x)<46 && Math.abs(y-pos.y)<36)y=pos.y+38;
-      if (y>height-18) {b.hidden=true;if(b.frontActions)b.frontActions.hidden=true;continue;}
+      if (y>height-18) {b.hidden=true;continue;}
       occupied.push({x,y});
-      const target=b.frontActions || b;
-      target.style.left=x+'px';target.style.top=y+'px';
-      if (b.frontActions) target.dataset.side=x>width-145?'left':'right';
+      if (id==='entry') x=Math.max(b.offsetWidth/2,Math.min(width-b.offsetWidth/2,x));
+      b.style.left=x+'px';b.style.top=y+'px';
     }
   }
   let hoverFrame=0, hoverPoint;
@@ -355,8 +355,8 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
       if (d!=null) closest=Math.min(closest,d);
     }
     const hit=Number.isFinite(closest) && !obstructed(ray.ray.at(closest,new THREE.Vector3()),'entry');
-    if (hit) front.frontActions.dataset.pointed='true';
-    else delete front.frontActions.dataset.pointed;
+    if (hit) front.dataset.pointed='true';
+    else delete front.dataset.pointed;
   }
   canvas.addEventListener('pointermove',e=>{
     if (e.pointerType!=='mouse' || e.buttons || !ready) return;
@@ -365,10 +365,10 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
   });
   function clearHover(){
     hoverPoint=null;
-    const group=buttons.get('entry')?.frontActions;
+    const group=buttons.get('entry');
     if (group)delete group.dataset.pointed;
   }
-  canvas.addEventListener('pointerleave',clearHover);
+  canvas.addEventListener('pointerleave',e=>{if (e.relatedTarget!==buttons.get('entry')) clearHover();});
   canvas.addEventListener('pointerdown',clearHover);
   function render(renderer) {
     if (!ready)return;

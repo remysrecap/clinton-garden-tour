@@ -191,21 +191,14 @@ body {
 .door-action span:last-child { display: none; }
 .door-action:is(:hover,:focus-visible) span:last-child { display:inline; margin-left:5px; }
 
-.front-door-actions {
+.front-street-view {
   position: absolute; transform: translate(-50%, -50%);
-}
-.front-door-actions .door-action { position: relative; transform: none; }
-.front-door-actions a {
-  position: absolute; top: 50%; left: 100%; transform: translateY(-50%);
   width: max-content; min-height: 34px; display: flex; align-items: center;
   padding: 0 10px; border-radius: 18px; background: #fcfaf4; color: #26372c;
   box-shadow: 0 2px 8px #17201944; text-decoration: none; font-weight: 600;
   opacity: 0; pointer-events: none;
 }
-.front-door-actions[data-side="left"] a { left:auto; right:100%; }
-.front-door-actions:is(:hover,:focus-within,[data-pointed]) a {
-  opacity: 1; pointer-events: auto;
-}
+.front-street-view:is(:hover,:focus,[data-pointed]) { opacity: 1; pointer-events: auto; }
 @media (hover:none), (pointer:coarse) {
-  .front-door-actions a { opacity:1; pointer-events:auto; min-height:44px; }
+  .front-street-view { opacity:1; pointer-events:auto; min-height:44px; }
 }
