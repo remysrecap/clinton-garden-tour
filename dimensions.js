@@ -16,10 +16,29 @@ function dimensionFlags(file) {
   return flags;
 }
 
+function bakedDoorPose(id, spec, file) {
+  if (id==='bedroom' && file.includes('-one-bedroom')) return 'closed';
+  if (spec.default==='open' && (file.includes('-room-doors-closed') || file.includes('-doors-closed'))) return 'closed';
+  return spec.default;
+}
+
+let measurementData;
+function loadMeasurementData() {
+  return measurementData ??= fetch(document.getElementById('showDimensions').dataset.src)
+    .then(response => {
+      if (!response.ok) throw Error('Measurement map unavailable');
+      return response.json();
+    }).then(createDimensionPicker).catch(error=>{measurementData=null;throw error;});
+}
+
 function createDimensionPicker(data) {
   const vector = (array, offset) => new THREE.Vector3().fromArray(array, offset).multiplyScalar(.001);
   const material = new THREE.MeshBasicMaterial({side: THREE.DoubleSide});
-  const parts = data.parts.map(([group, condition, bounds, vertices, indices]) => {
+  const owners = new Map();
+  for (const [id,door] of Object.entries(data.doors || {})) {
+    for (const [index, surface] of Object.entries(door.pieces)) owners.set(+index, {id,surface});
+  }
+  const parts = data.parts.map(([group, condition, bounds, vertices, indices], index) => {
     const box = new THREE.Box3(vector(bounds, 0), vector(bounds, 3));
     let mesh;
     if (vertices) {
@@ -28,13 +47,16 @@ function createDimensionPicker(data) {
       geometry.setIndex(indices);
       mesh = new THREE.Mesh(geometry, material);
     }
-    return {group, condition, box, mesh};
+    const wallBox=!mesh && /^Wall (?:finish )?section$/.test(data.groups[group]?.[0]);
+    return {group, condition, box, mesh, wallBox, owner:owners.get(index)};
   });
-  let previousFile, previousMask, visible;
+  let previousFile, previousStates, previousMask, visible;
   const point = new THREE.Vector3(), hits = [];
-  function pick(raycaster, file, limit = Infinity) {
-    if (file !== previousFile) {
+  function configure(file, states) {
+    if (file !== previousFile || states !== previousStates) {
       const flags = dimensionFlags(file);
+      for (const [id,door] of Object.entries(data.doors || {}))
+        flags.add('leaf:'+id+':'+(states?.[id] || bakedDoorPose(id,door,file)));
       const enabled = data.conditions.map(tags => tags.every(t => flags.has(t)));
       const mask = enabled.map(Number).join('');
       if (mask !== previousMask) {
@@ -42,7 +64,12 @@ function createDimensionPicker(data) {
         previousMask = mask;
       }
       previousFile = file;
+      previousStates = states;
     }
+    return visible;
+  }
+  function pick(raycaster, file, limit = Infinity, states) {
+    configure(file, states);
     let nearest = limit, selected = -1;
     for (const {group, box, mesh} of visible) {
       if (!raycaster.ray.intersectBox(box, point)) continue;
@@ -62,6 +89,8 @@ function createDimensionPicker(data) {
     return data.groups[selected];
   }
   // Both picking and highlighting use this same filtered set, including occluders.
+  pick.configure=configure;
+  pick.doors=data.doors;
   pick.visibleParts = () => visible;
   pick.groupIndex = hit => data.groups.indexOf(hit);
   return pick;
@@ -189,7 +218,7 @@ function installDimensions({canvas, camera, preview, current, screenDistance, sa
     raycaster.setFromCamera(ndc, camera);
     const limit = screenDistance(raycaster);
     raycaster.ray.origin.add(view.eye);
-    const hit = pick(raycaster, view.file, limit);
+    const hit = pick(raycaster, view.file, limit, view.doorStates);
     if (!hit) return hide();
     if (hit !== selected) {
       tip.children[0].textContent = hit[0];
@@ -214,10 +243,7 @@ function installDimensions({canvas, camera, preview, current, screenDistance, sa
     help.textContent = pick ? hint : 'Loading measurements…';
     if (!pick) {
       try {
-        loading ??= fetch(toggle.dataset.src).then(response => {
-          if (!response.ok) throw Error('Dimension map unavailable');
-          return response.json();
-        }).then(createDimensionPicker);
+        loading ??= loadMeasurementData();
         pick = await loading;
       } catch {
         loading = null;

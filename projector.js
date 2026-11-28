@@ -56,7 +56,7 @@ function bedroomProjector(isPanorama) {
         const key=new THREE.DirectionalLight(0xfff0d5,1.24);key.position.set(4,4,-2);
         root.add(ambient,key,key.target);
     }
-    function update(single,down,closed,bed='murphy'){
+    function update(single,down,closed,bed='murphy',poses){
         screen.position.set((737-510)*unit,ceiling,((single?591:461)-400)*unit);
         for(const item of joinery)item.mesh.visible=item.single===single;
         sheet.visible=down;bar.position.y=down?-1.338:-.123;
@@ -64,7 +64,14 @@ function bedroomProjector(isPanorama) {
             mesh.visible=(!variant||variant===bed&&!single)&&
                 (feature!=='one-bedroom'||single)&&(feature!=='two-bedroom'||!single);
             if(!door)continue;
-            const [x,z,rotation,closet,slide]=door,shut=closed||single&&closet;
+            const [x,z,rotation,closet,slide]=door;
+            let shut=closed||single&&closet;
+            if (poses && !slide) {
+                const px=x/unit+510,py=z/unit+400;
+                const id=px>795 ? (py<500?'king':'small')+'-'+(py<450 || (py>500 && py<540)?'left':'right') :
+                    px>630?'king':'bedroom';
+                if (poses[id]) shut=poses[id]==='closed';
+            }
             const a=shut&&!slide?rotation:0,c=Math.cos(a),s=Math.sin(a);
             mesh.rotation.y=a;
             mesh.position.set(slide?(shut?slide:0):x-(c*x+s*z),0,slide?0:z-(-s*x+c*z));

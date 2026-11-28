@@ -1,5 +1,5 @@
 const points={"living": {"label": "Living room", "pos": [308, 419], "aim": [105, 394], "near": ["lounge", "entry", "kitchen", "windows", "dining", "sofa-end", "coat-closet"]}, "lounge": {"label": "By the sofa", "pos": [218, 465], "aim": [124, 436], "near": ["living", "windows", "sofa-end"]}, "entry": {"label": "Entry hall", "pos": [433, 479], "aim": [288, 384], "near": ["living", "kitchen", "hall", "island", "coat-closet", "passage"]}, "kitchen": {"label": "Kitchen", "pos": [388, 370], "aim": [473, 315], "near": ["entry", "living", "dining", "island", "sink-aisle"]}, "hall": {"label": "Bedroom hall", "pos": [581, 454], "aim": [629, 419], "near": ["entry", "bath", "king", "murphy", "island", "murphy-foot", "vanity", "passage", "king-door", "murphy-entry"]}, "bath": {"label": "Bathroom", "pos": [573, 359], "aim": [551, 306], "near": ["hall", "vanity"]}, "king": {"label": "King bedroom", "pos": [681, 453], "aim": [725, 335], "near": ["king-side", "hall", "terrace", "king-foot", "king-door", "garden-path"]}, "king-side": {"label": "King bedside", "pos": [779, 389], "aim": [695, 330], "near": ["king", "king-foot"]}, "murphy": {"label": "Murphy bedroom", "pos": [649, 605], "aim": [733, 539], "near": ["murphy-side", "hall", "murphy-foot", "murphy-entry"]}, "murphy-side": {"label": "Murphy bed walkway", "pos": [768, 602], "aim": [671, 536], "near": ["murphy", "terrace", "murphy-foot", "garden-seat"]}, "terrace": {"label": "Private garden", "pos": [836, 546], "aim": [934, 465], "near": ["king", "murphy-side", "king-foot", "garden-seat", "garden-path"]}, "windows": {"label": "Front windows", "pos": [76, 371], "aim": [253, 390], "near": ["living", "lounge", "dining"]}, "dining": {"label": "Dining area", "pos": [220, 349], "aim": [157, 333], "near": ["living", "windows", "kitchen", "sofa-end"]}, "island": {"label": "Breakfast bar", "pos": [465, 463], "aim": [454, 377], "near": ["entry", "kitchen", "hall", "coat-closet"]}, "king-foot": {"label": "Foot of king bed", "pos": [730, 430], "aim": [716, 338], "near": ["king", "king-side", "terrace", "king-door"]}, "murphy-foot": {"label": "Beside the Murphy bed", "pos": [710, 596], "aim": [719, 520], "near": ["murphy", "murphy-side", "hall", "murphy-entry"]}, "garden-seat": {"label": "Garden seating", "pos": [900, 516], "aim": [929, 448], "near": ["terrace", "murphy-side", "garden-path"]}, "vanity": {"label": "Bathroom vanity", "pos": [597, 351], "aim": [610, 372], "near": ["bath", "hall"]}, "sofa-end": {"label": "Living room aisle", "pos": [265, 439], "aim": [218, 465], "near": ["lounge", "living", "dining"]}, "sink-aisle": {"label": "By the kitchen sink", "pos": [411, 345], "aim": [388, 370], "near": ["kitchen", "island"]}, "coat-closet": {"label": "By the coat closet", "pos": [401, 477], "aim": [433, 479], "near": ["entry", "living", "island"]}, "passage": {"label": "Hall passage", "pos": [535, 443], "aim": [581, 454], "near": ["hall", "entry"]}, "king-door": {"label": "King bedroom doorway", "pos": [659, 423], "aim": [748, 439], "near": ["king", "king-foot", "hall"]}, "garden-path": {"label": "Garden path", "pos": [867, 481], "aim": [790, 452], "near": ["garden-seat", "terrace", "king"]}, "murphy-entry": {"label": "Small bedroom entrance", "pos": [605, 524], "aim": [620, 576], "near": ["hall", "murphy", "murphy-foot"]}};
-const $=id=>document.getElementById(id),canvas=$('pano'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const $=id=>document.getElementById(id),canvas=$('pano'),renderer=new THREE.WebGLRenderer({canvas,antialias:true,stencil:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(innerWidth<innerHeight?86:76,1,.01,150),loader=new THREE.TextureLoader();
 const sphere=new THREE.Mesh(new THREE.SphereGeometry(62,96,50),new THREE.MeshBasicMaterial({side:THREE.BackSide,toneMapped:false}));
@@ -20,7 +20,7 @@ function positionProjector(id){
  if(studyStop(id)){projector.root.visible=false;requestDraw();return}
  const pos=viewpoint(id).pos;
  projector.setEye(...pos);
- projector.update(oneBedroom(),screenControl.value==='down',doorPosition==='closed',regularDouble?'full':folded?'stowed':'murphy');
+ projector.update(oneBedroom(),screenControl.value==='down',doorPosition==='closed',regularDouble?'full':folded?'stowed':'murphy',roomLeaves?.poses);
  projector.root.visible=true;requestDraw();
 }
 function setProjector(value){
@@ -183,17 +183,6 @@ function setLaundryVisibility(show){
 laundryControl.onchange=()=>setLaundryVisibility(laundryControl.checked);
 let folded=false, regularDouble=false;
 let doorPosition=new URLSearchParams(location.search).get('doors')==='closed'?'closed':'open';
-function updateDoorButton(){
-    $('roomDoors').textContent=doorPosition==='closed'?'Open doors':'Close doors';
-    $('roomDoors').setAttribute('aria-pressed',doorPosition==='closed');
-}
-function setDoorPosition(value){
-    doorPosition=value==='closed'?'closed':'open';
-    saveOption('doors',doorPosition,'open');
-    updateDoorButton();
-    if(requestedView||active)visit(requestedView||active,true);
-}
-updateDoorButton();
 function updateBedButton(id){const btn=$('fold');const inBedroom=!oneBedroom()&&!studying()&&id.startsWith('murphy')&&!cornerPlan()[id];$('bedType').hidden=!inBedroom;$('bedType').value=regularDouble?'full':'murphy';btn.hidden=!inBedroom||regularDouble;btn.textContent=folded?'Open Murphy bed':'Close Murphy bed';btn.setAttribute('aria-pressed',String(folded))}
 $('bedType').onchange=async e=>{regularDouble=e.target.value==='full';folded=false;await visit(active,true)};
 $('fold').onclick=async()=>{if(awaiting)return;folded=!folded;await visit(active,true)};
@@ -218,7 +207,7 @@ function panoramaFile(id){
  return cornerImage(id)||optionAsset('pan-'+id+bed+'.jpg');
 }
 let showingUrl='', showingFile='';
-let measurements;
+let measurements, roomLeaves;
 if(['localhost','127.0.0.1'].includes(location.hostname)){
  setInterval(async()=>{
   if(!active||awaiting||document.hidden)return;
@@ -234,7 +223,7 @@ function textureFor(id){const url=asset(id);if(!cache.has(url))cache.set(url,loa
 async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  id=optionData.corners?.two?.[id]?.near[0]||optionData.corners?.one?.[id]?.near[0]||id;
  if(!points[id])return;
- }requestedView=id;measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
+ }requestedView=id;roomLeaves?.clear();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
  refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const t=await textureFor(image);if(seq!==request)return;sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
@@ -263,6 +252,7 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
   rings.push([el,new THREE.Vector3((pt[0]-p.pos[0])*step,(enter?.98:.02)-eye,(pt[1]-p.pos[1])*step)]);
  }
 
+ roomLeaves?.prepare();
  }catch(e){if(seq===request){awaiting=false;requestDraw();$('instruction').textContent='View unavailable. Choose another room.'}}}
 refreshRoomLabels();$('rooms').onchange=async e=>{const id=e.target.value;if($('settings').open&&$('settings').matches(':modal'))await closeSettings();return visit(id)};
 function zoom(f){stopGlide();cam.fov=THREE.MathUtils.clamp(f,48,120);cam.updateProjectionMatrix();$('minus').disabled=cam.fov>=120;$('plus').disabled=cam.fov<=48;requestDraw()}
@@ -309,15 +299,32 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
 };
 canvas.onwheel=e=>{e.preventDefault();zoom(cam.fov+e.deltaY*.045)};
 canvas.onkeydown=e=>{const k=e.key;if(k.startsWith('Arrow')){requestDraw();stopGlide();e.preventDefault();if(k==='ArrowLeft')yaw-=.12;if(k==='ArrowRight')yaw+=.12;if(k==='ArrowUp')pitch=Math.min(1.48,pitch+.10);if(k==='ArrowDown')pitch=Math.max(-1.48,pitch-.10)}};
-$('roomDoors').onclick=()=>setDoorPosition(doorPosition==='closed'?'open':'closed');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
 const preview=$('preview');
+if (typeof createDoorControls==='function') {
+ roomLeaves=createDoorControls({canvas,preview,camera:cam,requestDraw,projector,onPosesChanged:()=>positionProjector(active),legacyClosed:doorPosition==='closed',
+  save:value=>saveOption('leaves',value,''),
+  getView(){
+   if (awaiting || !active || !showingFile) return null;
+   const [x,y]=viewpoint(active).pos;
+   return {file:showingFile,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
+    cream:kitchenFinish.value==='cream-marble',one:oneBedroom()};
+  },
+  getAlternate(file) {
+   const study=file.startsWith('study-renders/');
+   const suffix=study?'-doors-closed.webp':'-room-doors-closed.jpg', ext=study?'.webp':'.jpg';
+   const other=file.endsWith(suffix)?file.slice(0,-suffix.length)+ext:file.slice(0,-ext.length)+suffix;
+   if (!study && !optionData.renderVersions?.[other]?.startsWith('p4k/')) return null;
+   return {file:other,texture:()=>textureFor(other)};
+  }
+ });
+}
 if (typeof installDimensions==='function') {
  measurements=installDimensions({canvas, camera:cam, preview, projector, requestDraw,
   current(){
    if(awaiting || !active || !showingFile)return null;
    const [x,y]=viewpoint(active).pos;
-   return {file:showingFile, eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step)};
+   return {file:showingFile, doorStates:roomLeaves?.poses, eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step)};
   },
   saveEnabled:on=>saveOption('dimensions',on?'on':'off','off'),
   screenDistance:ray=>projector.pickDistance(ray)
@@ -337,7 +344,11 @@ new ResizeObserver(resize).observe(preview);
 window.addEventListener('resize',resize);
 resize();
 const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
- for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam);measurements?.render(renderer);measurements?.refresh()}
+ for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}
+ const basePhoto=sphere.material.map;
+ if(roomLeaves?.photo)sphere.material.map=roomLeaves.photo;
+ renderer.render(scene,cam);sphere.material.map=basePhoto;
+ roomLeaves?.render(renderer);measurements?.render(renderer);measurements?.refresh()}
 function visitFromHash(){
  let id=location.hash.slice(1);
  if(studying()&&optionData.corners?.two?.[id]?.room==='murphy')id='murphy';

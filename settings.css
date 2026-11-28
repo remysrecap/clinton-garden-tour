@@ -16,7 +16,7 @@ body {
   right: max(18px, env(safe-area-inset-right));
   z-index: 1;
   min-height: 44px;
-  padding: 0 17px;
+  width: 44px; padding: 0; justify-content: center;
   border: 1px solid #ffffff90;
   border-radius: 24px;
   background: #fcfaf4;
@@ -177,3 +177,35 @@ body {
 #dimensionTip strong, #dimensionTip span, #dimensionTip small { display: block; }
 #dimensionTip strong { font-size: 14px; }
 #dimensionTip small { color: #d0d8cb; margin-top: 2px; }
+
+.door-action {
+  position: absolute; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  height: 26px; min-width: 26px; padding: 0 4px; border-radius: 20px;
+  color: white; background: #26352feb; border: 1px solid #fff9;
+  box-shadow: 0 2px 8px #17201944; font: 600 12px/1 system-ui,sans-serif;
+}
+.door-action::before { content: ''; position: absolute; inset: -9px; }
+.door-action svg { display:block; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+.door-action[data-action="close"] svg { transform:scaleX(-1); }
+.door-action span:last-child { display: none; }
+.door-action:is(:hover,:focus-visible) span:last-child { display:inline; margin-left:5px; }
+
+.front-door-actions {
+  position: absolute; transform: translate(-50%, -50%);
+}
+.front-door-actions .door-action { position: relative; transform: none; }
+.front-door-actions a {
+  position: absolute; top: 50%; left: 100%; transform: translateY(-50%);
+  width: max-content; min-height: 34px; display: flex; align-items: center;
+  padding: 0 10px; border-radius: 18px; background: #fcfaf4; color: #26372c;
+  box-shadow: 0 2px 8px #17201944; text-decoration: none; font-weight: 600;
+  opacity: 0; pointer-events: none;
+}
+.front-door-actions[data-side="left"] a { left:auto; right:100%; }
+.front-door-actions:is(:hover,:focus-within,[data-pointed]) a {
+  opacity: 1; pointer-events: auto;
+}
+@media (hover:none), (pointer:coarse) {
+  .front-door-actions a { opacity:1; pointer-events:auto; min-height:44px; }
+}
