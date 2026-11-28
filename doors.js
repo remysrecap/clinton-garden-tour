@@ -75,7 +75,7 @@ function doorwayProjection() {
   });
 }
 
-function createDoorControls({canvas,preview,camera,requestDraw,getView,getAlternate,save,legacyClosed,projector,onPosesChanged}) {
+function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView,getAlternate,save,legacyClosed,projector,onPosesChanged}) {
   const holder=document.getElementById('doorButtons');
   const stateParam=new URLSearchParams(location.search).get('leaves') || '';
   let overrides=Object.fromEntries(stateParam.split(',').filter(k=>/^[\w-]+:[oc]$/.test(k)).map(k=>{
@@ -157,12 +157,17 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
         b.addEventListener('pointerleave',clearHover);
         b.target='_blank';b.rel='noopener noreferrer';b.textContent='Street View ↗';
         b.setAttribute('aria-label','Open Google Street View at 375 Clinton Street, Brooklyn (new tab)');
+      } else if (id==='murphy-bed') {
+        b=document.createElement('button');b.type='button';b.className='bed-action';
+        b.addEventListener('click',toggleBed);
       } else {
         b=document.createElement('button');b.type='button';b.className='door-action';
         b.append(doorIcon(),document.createElement('span'));
         b.addEventListener('click',()=>toggle(id));
       }
-      b.hidden=true;b.dataset.door=id;holder.append(b);
+      b.hidden=true;
+      if(id==='murphy-bed')b.dataset.bed=id;else b.dataset.door=id;
+      holder.append(b);
       buttons.set(id,b);
     }
     return buttons.get(id);
@@ -311,6 +316,16 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
       const free=positions.find(a=>!obstructed(a,id));
       if (free) visible.set(id,free);
     }
+    if (view.bedPose) {
+      const up=view.bedPose==='up', id='murphy-bed',button=buttonFor(id);
+      button.textContent=up?'↓ Lower bed':'↑ Fold bed up';
+      button.setAttribute('aria-label',up?'Lower Murphy bed':'Fold Murphy bed up');
+      // The front of the stowed panel and the top of the duvet are different surfaces.
+      for (const x of [4.42,4.95,3.86]) {
+        const anchor=new THREE.Vector3(x,up?1.05:.73,up?2.45:3.16);
+        if (!obstructed(anchor,id)){anchors.set(id,anchor.sub(view.eye));break;}
+      }
+    }
     for (const [id,{leaves}] of doorways) {
       const points=leaves.map(leaf=>visible.get(leaf)).filter(Boolean);
       if (!points.length) continue;
@@ -336,7 +351,7 @@ function createDoorControls({canvas,preview,camera,requestDraw,getView,getAltern
       for (const pos of occupied) if (Math.abs(x-pos.x)<46 && Math.abs(y-pos.y)<36)y=pos.y+38;
       if (y>height-18) {b.hidden=true;continue;}
       occupied.push({x,y});
-      if (id==='entry') x=Math.max(b.offsetWidth/2,Math.min(width-b.offsetWidth/2,x));
+      if (id==='entry' || id==='murphy-bed') x=Math.max(b.offsetWidth/2,Math.min(width-b.offsetWidth/2,x));
       b.style.left=x+'px';b.style.top=y+'px';
     }
   }

@@ -202,3 +202,11 @@ body {
 @media (hover:none), (pointer:coarse) {
   .front-street-view { opacity:1; pointer-events:auto; min-height:44px; }
 }
+
+.bed-action {
+  position:absolute; transform:translate(-50%,-50%); min-height:30px;
+  padding:0 9px; border:1px solid #fff9; border-radius:18px;
+  color:white; background:#26352feb; white-space:nowrap;
+  font:600 12px/1 system-ui,sans-serif; box-shadow:0 2px 8px #17201944;
+}
+.bed-action::before { content:''; position:absolute; inset:-7px 0; }

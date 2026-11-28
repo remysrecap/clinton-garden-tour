@@ -183,9 +183,16 @@ function setLaundryVisibility(show){
 laundryControl.onchange=()=>setLaundryVisibility(laundryControl.checked);
 let folded=false, regularDouble=false;
 let doorPosition=new URLSearchParams(location.search).get('doors')==='closed'?'closed':'open';
-function updateBedButton(id){const btn=$('fold');const inBedroom=!oneBedroom()&&!studying()&&id.startsWith('murphy')&&!cornerPlan()[id];$('bedType').hidden=!inBedroom;$('bedType').value=regularDouble?'full':'murphy';btn.hidden=!inBedroom||regularDouble;btn.textContent=folded?'Open Murphy bed':'Close Murphy bed';btn.setAttribute('aria-pressed',String(folded))}
+function updateBedButton(id){const btn=$('fold');const inBedroom=!oneBedroom()&&!studying()&&id.startsWith('murphy')&&!cornerPlan()[id];$('bedType').hidden=!inBedroom;$('bedType').value=regularDouble?'full':'murphy';btn.hidden=!inBedroom||regularDouble;btn.textContent=folded?'Lower Murphy bed':'Fold Murphy bed up';btn.setAttribute('aria-pressed',String(folded))}
 $('bedType').onchange=async e=>{regularDouble=e.target.value==='full';folded=false;await visit(active,true)};
-$('fold').onclick=async()=>{if(awaiting)return;folded=!folded;await visit(active,true)};
+async function toggleMurphyBed(){
+ if(awaiting || !active || oneBedroom() || studying() || regularDouble)return;
+ const previous=folded,id=active,file=showingFile;
+ folded=!folded;
+ await visit(id,true);
+ if(active===id && showingFile===file && !awaiting){folded=previous;updateBedButton(id);roomLeaves?.prepare();}
+}
+$('fold').onclick=toggleMurphyBed;
 const step=.020955,eye=1.60;
 const turns={"living:lounge": [204.0, 481.0], "living:entry": [327.9, 422.4], "living:kitchen": [346.0, 373.0], "living:windows": [78.8, 357.3], "living:dining": [220.0, 349.0], "living:sofa-end": [265.0, 439.0], "living:coat-closet": [401.0, 477.0], "lounge:living": [308.0, 419.0], "lounge:windows": [142.9, 482.0], "lounge:sofa-end": [265.0, 439.0], "entry:living": [354.0, 448.0], "entry:kitchen": [379.0, 407.0], "entry:hall": [581.0, 454.0], "entry:island": [465.0, 463.0], "entry:coat-closet": [401.0, 477.0], "entry:passage": [535.0, 443.0], "kitchen:entry": [429.3, 480.5], "kitchen:living": [308.0, 419.0], "kitchen:dining": [220.0, 349.0], "kitchen:island": [435.0, 448.7], "kitchen:sink-aisle": [411.0, 345.0], "hall:entry": [433.0, 479.0], "hall:bath": [596.3, 402.0], "hall:king": [632.0, 425.0], "hall:murphy": [595.0, 511.0], "hall:island": [465.0, 463.0], "hall:murphy-foot": [610.6, 507.4], "hall:vanity": [596.3, 390.0], "hall:passage": [535.0, 443.0], "hall:king-door": [649.4, 432.2], "hall:murphy-entry": [605.0, 524.0], "bath:hall": [596.3, 397.0], "bath:vanity": [597.0, 351.0], "king:king-side": [779.0, 389.0], "king:hall": [641.1, 418.4], "king:terrace": [791.0, 456.0], "king:king-foot": [730.0, 430.0], "king:king-door": [657.1, 434.3], "king:garden-path": [817.0, 450.0], "king-side:king": [695.0, 481.0], "king-side:king-foot": [730.0, 430.0], "murphy:murphy-side": [768.0, 602.0], "murphy:hall": [599.0, 519.0], "murphy:murphy-foot": [710.0, 596.0], "murphy:murphy-entry": [605.0, 524.0], "murphy-side:murphy": [649.0, 605.0], "murphy-side:terrace": [791.0, 545.0], "murphy-side:murphy-foot": [710.0, 596.0], "murphy-side:garden-seat": [886.5, 541.5], "terrace:king": [810.5, 478.5], "terrace:murphy-side": [804.0, 545.0], "terrace:king-foot": [778.0, 503.2], "terrace:garden-seat": [900.0, 516.0], "terrace:garden-path": [867.0, 481.0], "windows:living": [308.0, 419.0], "windows:lounge": [218.0, 465.0], "windows:dining": [219.4, 345.0], "dining:living": [308.0, 419.0], "dining:windows": [76.0, 371.0], "dining:kitchen": [388.0, 370.0], "dining:sofa-end": [265.0, 439.0], "island:entry": [433.0, 479.0], "island:kitchen": [377.2, 378.9], "island:hall": [581.0, 454.0], "island:coat-closet": [401.0, 477.0], "king-foot:king": [695.0, 481.0], "king-foot:king-side": [779.0, 389.0], "king-foot:terrace": [784.1, 489.2], "king-foot:king-door": [659.0, 423.0], "murphy-foot:murphy": [649.0, 605.0], "murphy-foot:murphy-side": [768.0, 602.0], "murphy-foot:hall": [638.1, 511.0], "murphy-foot:murphy-entry": [636.3, 534.6], "garden-seat:terrace": [836.0, 546.0], "garden-seat:murphy-side": [805.9, 588.0], "garden-seat:garden-path": [860.5, 487.2], "vanity:bath": [573.0, 359.0], "vanity:hall": [596.3, 397.0], "sofa-end:lounge": [218.0, 465.0], "sofa-end:living": [308.0, 419.0], "sofa-end:dining": [220.0, 349.0], "sink-aisle:kitchen": [388.0, 370.0], "sink-aisle:island": [427.7, 381.6], "coat-closet:entry": [433.0, 479.0], "coat-closet:living": [338.7, 421.6], "coat-closet:island": [465.0, 463.0], "passage:hall": [581.0, 454.0], "passage:entry": [433.0, 479.0], "king-door:king": [701.3, 467.8], "king-door:king-foot": [730.0, 430.0], "king-door:hall": [578.4, 440.2], "garden-path:garden-seat": [900.0, 516.0], "garden-path:terrace": [836.0, 546.0], "garden-path:king": [782.0, 449.0], "murphy-entry:hall": [581.0, 454.0], "murphy-entry:murphy": [649.0, 605.0], "murphy-entry:murphy-foot": [629.6, 557.9]};
 let localRefresh, refreshAt=-Infinity;
@@ -302,12 +309,15 @@ canvas.onkeydown=e=>{const k=e.key;if(k.startsWith('Arrow')){requestDraw();stopG
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
 const preview=$('preview');
 if (typeof createDoorControls==='function') {
- roomLeaves=createDoorControls({canvas,preview,camera:cam,requestDraw,projector,onPosesChanged:()=>positionProjector(active),legacyClosed:doorPosition==='closed',
+ roomLeaves=createDoorControls({toggleBed:toggleMurphyBed,canvas,preview,camera:cam,requestDraw,projector,onPosesChanged:()=>positionProjector(active),legacyClosed:doorPosition==='closed',
   save:value=>saveOption('leaves',value,''),
   getView(){
    if (awaiting || !active || !showingFile) return null;
    const [x,y]=viewpoint(active).pos;
-   return {file:showingFile,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
+   const canFold=alternateViews.has(active)&&!oneBedroom()&&!studying()&&!regularDouble;
+   const otherBed=canFold && optionAsset('pan-'+active+(folded?'':'-closed')+'.jpg');
+   const bedPose=canFold && optionData.renderVersions?.[otherBed]?.startsWith('p4k/') ? (folded?'up':'down') : null;
+   return {file:showingFile,bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
     cream:kitchenFinish.value==='cream-marble',one:oneBedroom()};
   },
   getAlternate(file) {
