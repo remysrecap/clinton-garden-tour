@@ -58,7 +58,7 @@ function setStudy(value,target=active){
     if(target&&target.startsWith('murphy'))return visit(target);
 }
 studySelect.onchange=async()=>{
-    if(studying()&&$('settings').open)await closeSettings();
+    if(studying()&&$('settings').open&&$('settings').matches(':modal'))await closeSettings();
     setStudy(studySelect.value,studying()?'murphy':active);
 };
 const oneBedroom=()=>bedroomLayout.value==='one-bedroom';
@@ -263,7 +263,7 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  }
 
  }catch(e){if(seq===request){awaiting=false;requestDraw();$('instruction').textContent='View unavailable. Choose another room.'}}}
-refreshRoomLabels();$('rooms').onchange=async e=>{const id=e.target.value;if($('settings').open)await closeSettings();return visit(id)};
+refreshRoomLabels();$('rooms').onchange=async e=>{const id=e.target.value;if($('settings').open&&$('settings').matches(':modal'))await closeSettings();return visit(id)};
 function zoom(f){stopGlide();cam.fov=THREE.MathUtils.clamp(f,48,120);cam.updateProjectionMatrix();$('minus').disabled=cam.fov>=120;$('plus').disabled=cam.fov<=48;requestDraw()}
 $('plus').onclick=()=>zoom(cam.fov-8);$('minus').onclick=()=>zoom(cam.fov+8);
 const contacts=new Map();
@@ -293,7 +293,7 @@ canvas.onpointermove=e=>{
   if(pinch&&d)zoom(cam.fov*pinch/d);
   pinch=d;stopGlide();return;
  }
- const gain=cam.fov*Math.PI/180/innerHeight,dx=(prev[0]-e.clientX)*gain,dy=(e.clientY-prev[1])*gain;
+ const gain=cam.fov*Math.PI/180/(preview.clientHeight*cam.zoom),dx=(prev[0]-e.clientX)*gain,dy=(e.clientY-prev[1])*gain;
  const dt=Math.max(.008,(e.timeStamp-lastMove)/1000),weight=1-Math.exp(-dt/.025);
  pan(dx,dy);lastMove=e.timeStamp;
  speedX+=weight*(THREE.MathUtils.clamp(dx/dt,-3,3)-speedX);
@@ -310,7 +310,20 @@ canvas.onwheel=e=>{e.preventDefault();zoom(cam.fov+e.deltaY*.045)};
 canvas.onkeydown=e=>{const k=e.key;if(k.startsWith('Arrow')){requestDraw();stopGlide();e.preventDefault();if(k==='ArrowLeft')yaw-=.12;if(k==='ArrowRight')yaw+=.12;if(k==='ArrowUp')pitch=Math.min(1.48,pitch+.10);if(k==='ArrowDown')pitch=Math.max(-1.48,pitch-.10)}};
 $('roomDoors').onclick=()=>setDoorPosition(doorPosition==='closed'?'open':'closed');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestDraw()});
-function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);requestDraw()}onresize=resize;resize();
+const preview=$('preview');
+function resize(){
+ const width=preview.clientWidth,height=preview.clientHeight;
+ if(!width||!height)return;
+ cam.aspect=width/height;
+ // Preserve the horizontal view of the room as the sidebar takes up space.
+ cam.zoom=width/innerWidth;
+ cam.updateProjectionMatrix();
+ renderer.setSize(width,height,false);
+ requestDraw();
+}
+new ResizeObserver(resize).observe(preview);
+window.addEventListener('resize',resize);
+resize();
 const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
  for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}renderer.render(scene,cam)}
 function visitFromHash(){

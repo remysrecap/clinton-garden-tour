@@ -1,4 +1,16 @@
+body {
+  --filter-width: clamp(310px, 29vw, 390px);
+  --filter-ease: cubic-bezier(.22,.72,.2,1);
+}
+#preview {
+  position: fixed;
+  inset: 0;
+  contain: layout paint;
+  overflow: hidden;
+}
+#preview #pano { display: block; }
 .settings-trigger {
+  display: inline-flex; align-items: center; gap: 7px;
   position: fixed;
   top: max(18px, env(safe-area-inset-top));
   right: max(18px, env(safe-area-inset-right));
@@ -96,21 +108,43 @@
   footer nav { flex-wrap: wrap; justify-content: center; margin-inline: auto; }
 }
 
-#settings { --sheet-offset: 12px; --sheet-scale: .985; }
-#settings[open] { animation: settings-enter 210ms cubic-bezier(.2,.75,.25,1) both; }
-#settings[open]::backdrop { animation: settings-backdrop 190ms ease-out both; }
-#settings.settings-closing { animation: settings-leave 160ms ease-in both; }
-#settings.settings-closing::backdrop { animation: settings-backdrop-leave 160ms ease-in both; }
-@keyframes settings-enter {
-  from { opacity: 0; transform: translateY(var(--sheet-offset)) scale(var(--sheet-scale)); }
-  to { opacity: 1; transform: none; }
+#settings {
+  --panel-x: 0%;
+  --panel-y: 100%;
+  --panel-duration: 280ms;
 }
-@keyframes settings-leave {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(var(--sheet-offset)) scale(var(--sheet-scale)); }
+#settings[open] { animation: filters-enter var(--panel-duration) var(--filter-ease) both; }
+#settings.settings-closing { animation: filters-leave var(--panel-duration) var(--filter-ease) both; }
+#settings[open]::backdrop { animation: backdrop-enter 200ms ease both; }
+#settings.settings-closing::backdrop { animation: backdrop-leave 220ms ease both; }
+@keyframes filters-enter {
+  from { transform: translate(var(--panel-x), var(--panel-y)); }
+  to { transform: translate(0); }
 }
-@keyframes settings-backdrop-leave { from { opacity: 1; } to { opacity: 0; } }
-@keyframes settings-backdrop { from { opacity: 0; } to { opacity: 1; } }
+@keyframes filters-leave {
+  from { transform: var(--filter-close-from, translate(0)); }
+  to { transform: translate(var(--panel-x), var(--panel-y)); }
+}
+@keyframes backdrop-leave { from { opacity: 1; } to { opacity: 0; } }
+@keyframes backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 681px) {
+  #preview { transition: right 280ms var(--filter-ease); }
+  body.filters-open #preview { right: var(--filter-width); }
+  #settings {
+    --panel-x: 100%;
+    --panel-y: 0%;
+    inset: 0 0 0 auto;
+    margin: 0;
+    width: var(--filter-width);
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    border-left: 1px solid #d7d9cc;
+    box-shadow: none;
+  }
+  .settings-body { flex: 1; }
+  .settings-heading { padding-top: 18px; padding-bottom: 18px; }
+}
 .settings-actions, #settings #pad { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; margin: 0; }
 .settings-actions button, #settings #pad button {
   min-height: 44px; border: 1px solid #d7d9cc; background: #f1f1e8;
@@ -119,11 +153,7 @@
 .settings-row select { min-width: 0; }
 #settings #rooms { max-width: 62%; }
 #settings [hidden] { display: none !important; }
-@media (max-width: 680px) {
-  #settings { --sheet-offset: 100%; --sheet-scale: 1; }
-  #settings[open] { animation-duration: 280ms; }
-  #settings.settings-closing { animation-duration: 220ms; }
-}
 @media (prefers-reduced-motion: reduce) {
+  #preview { transition: none; }
   #settings[open], #settings[open]::backdrop { animation: none; }
 }
