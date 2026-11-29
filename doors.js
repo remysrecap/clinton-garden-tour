@@ -77,6 +77,7 @@ function doorwayProjection() {
 
 function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView,getAlternate,save,legacyClosed,projector,onPosesChanged}) {
   const holder=document.getElementById('doorButtons');
+  const mezz=typeof createMezzFinish==='function' ? createMezzFinish() : null;
   const stateParam=new URLSearchParams(location.search).get('leaves') || '';
   let overrides=Object.fromEntries(stateParam.split(',').filter(k=>/^[\w-]+:[oc]$/.test(k)).map(k=>{
     const [id,s]=k.split(':');return [id,s==='c'?'closed':'open'];
@@ -84,7 +85,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
   delete overrides.entry; // Older links could swing the front door.
   let doorways=new Map();
   let picker, view, token=0, ready=false, parts=[], staticParts=[], active=[], changed=[], depthGeometry;
-  let visibleStates={}, baseStates={}, panelTextures=new Map(), fullPhoto=null;
+  let visibleStates={}, baseStates={}, panelTextures=new Map(), fullPhoto=null, displayed=false;
   const buttons=new Map(), cachedProbes=new Map(), solids=new Map();
   const depthMat=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
   const blocker=new THREE.Mesh(new THREE.BufferGeometry(),depthMat);
@@ -112,6 +113,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
     if (solids.has(key)) return solids.get(key);
     const colors={paint:0xeae5db,inset:0xe1dcd2,handle:cream?0x342e29:0xa98855,glass:0xc2d6d2};
     const mat=new THREE.MeshStandardMaterial({color:colors[kind],side:THREE.DoubleSide,
+      emissive:kind==='paint'?0xa59e91:kind==='inset'?0x9c9588:0x000000,
       metalness:kind==='handle'?.58:0,roughness:kind==='glass'?.07:.46,
       transparent:kind==='glass',opacity:kind==='glass'?.14:1,depthWrite:kind!=='glass'});
     solids.set(key,mat);return mat;
@@ -120,6 +122,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
   const daylight=new THREE.DirectionalLight(0xfff5e8,1.55); daylight.position.set(3,6,-2);
   function makeMesh(part,mat) {
     const m=new THREE.Mesh(part.mesh?.geometry || unitBox,mat);
+    if (mat.isMeshStandardMaterial && !m.geometry.attributes.normal) m.geometry.computeVertexNormals();
     if (!part.mesh) {part.box.getCenter(m.position);part.box.getSize(m.scale);}
     return m;
   }
@@ -217,13 +220,15 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
         visibleStates[id]=overrides[id] || defaults(id,spec);
       }
       const hallMatches=view.file===independentHallFile;
+      const hallCamera=view.stop==='hall';
       const useClosedHall=hallMatches && visibleStates.bedroom==='closed';
       const photographs=new Set();
       function loadProbe(name) {photographs.add(name);return probeTexture(name);}
-      const hallPhoto=useClosedHall ? await loadProbe('hall-glazed-closed') : null;
+      const [hallPhoto,finishLayer]=await Promise.all([useClosedHall ? loadProbe('hall-glazed-closed') : null,mezz?.load(view)]);
       if(serial!==token)return;
       if(useClosedHall)baseStates.bedroom='closed';
       const baked=picker.configure(view.file,baseStates);
+      const shut=picker.configure(view.file,Object.fromEntries(Object.keys(picker.doors).map(id=>[id,'closed'])));
       parts=picker.configure(view.file,visibleStates);
       active=Object.keys(picker.doors).filter(shapeAvailable);
       doorways=availableDoorways(active,picker.doors);
@@ -236,19 +241,25 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
         const matched=alternate && picker.doors[id].default==='open' &&
           !(id==='bedroom' && view.one) && bakedDoorPose(id,picker.doors[id],alternate.file)===visibleStates[id];
         const probe=doorProbe(id,view.file);
-        const sameEye=Boolean(matched || hallMatches);
-        const photo=matched ? await alternate.texture() : await loadProbe(hallMatches?'hall-clear':probe.name);
+        const hallBath=hallCamera && id==='bath';
+        const sameEye=Boolean(matched || hallMatches || hallBath);
+        const background=hallBath && !view.file.includes('-plaster-mosaic') ? 'hall-clear-original' :
+          hallMatches || hallBath ? 'hall-clear' : probe.name;
+        const photo=matched ? await alternate.texture() : await loadProbe(background);
         return {id,probe,photo,matched,sameEye};
       }));
       if (serial!==token)return;
       resetMeshes();
+      mezz?.set(finishLayer,parts,view.eye);
       fullPhoto=hallPhoto;
       for(const [name,promise] of cachedProbes) {
         if(photographs.has(name))continue;
         cachedProbes.delete(name);promise.then(texture=>texture.dispose(),()=>{});
       }
       const changedSet=new Set(changed);
-      staticParts=parts.filter(p=>!changedSet.has(p.owner?.id));
+      // A transparent shower pane must not pin the photograph of the tile behind
+      // it to the much closer plane of the glass, or conceal a moving door.
+      staticParts=parts.filter(p=>!p.glazing && !changedSet.has(p.owner?.id));
       if (changed.length) {
         depthGeometry=buildDimensionSurface(staticParts);
         blocker.geometry=roomShell.geometry=depthGeometry.depth;
@@ -262,18 +273,13 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
         Object.assign(projection,{stencilWrite:true,stencilRef:ref,stencilFunc:THREE.EqualStencilFunc,stencilWriteMask:0});
         panelTextures.set(id,{mask,photo:projection});
         for (const p of baked) if (p.owner?.id===id) maskScene.add(makeMesh(p,mask));
+        // Restore the opening jamb to jamb. This also covers the baked shadow
+        // and bevel on either side of the original painted leaf.
+        if (baseStates[id]!=='closed') for (const p of shut) if (p.owner?.id===id) maskScene.add(makeMesh(p,mask));
         for (const p of parts) if (p.owner?.id===id) {
-          let mat=nativeMaterial(p.owner.surface,view.cream);
-          if (matched) {
-            // Outside the restoration stencil this mesh still samples the same photographic door.
-            if (!projection.userData.leafMaterial) {
-              const m=doorwayProjection();m.uniforms.photo.value=photo;
-              projection.userData.leafMaterial=m;
-              projection.addEventListener('dispose',()=>m.dispose());
-            }
-            mat=projection.userData.leafMaterial;
-          }
-          leavesScene.add(makeMesh(p,mat));
+          // Only actual glazing transmits the view beyond the door. A panorama
+          // sampled on moving stiles or a slab can imprint the room onto them.
+          leavesScene.add(makeMesh(p,nativeMaterial(p.owner.surface,view.cream)));
         }
       }
       for (const [id,{leaves,label}] of doorways) {
@@ -285,7 +291,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
         b.lastElementChild.textContent=action;b.dataset.action=action.toLowerCase();
       }
       updateSightlines();
-      ready=true;onPosesChanged?.();requestDraw();return true;
+      displayed=ready=true;onPosesChanged?.();requestDraw();return true;
     } catch(err) {
       if (serial!==token)return;
       console.warn('Door controls',err);
@@ -293,6 +299,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       return false;
     }
   }
+  const doorButtonReach=2; // metres from the camera to the visible door handle
   const anchors=new Map();
   function obstructed(anchor,id) {
     const direction=anchor.clone().sub(view.eye),limit=direction.length()-.07;
@@ -313,7 +320,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       // An open leaf can disappear behind its own wall. Keep its control at
       // the opening when there is a clear line of sight through that opening.
       if (pose!=='closed') positions.push(doorAnchor(id,spec,'closed'));
-      const free=positions.find(a=>!obstructed(a,id));
+      const free=positions.find(a=>(id==='entry' || a.distanceTo(view.eye)<=doorButtonReach) && !obstructed(a,id));
       if (free) visible.set(id,free);
     }
     if (view.bedPose) {
@@ -386,9 +393,9 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
   canvas.addEventListener('pointerleave',e=>{if (e.relatedTarget!==buttons.get('entry')) clearHover();});
   canvas.addEventListener('pointerdown',clearHover);
   function render(renderer) {
-    if (!ready)return;
-    placeButtons();
-    if (!changed.length)return;
+    if (!displayed)return;
+    if (ready) placeButtons();
+    if (!panelTextures.size){mezz?.render(renderer,camera);return;}
     for (const scene of [staticScene,maskScene,leavesScene,scratch])scene.position.copy(view.eye).negate();
     for (const mask of screenMasks.values()) mask.visible=false;
     if (projector?.root.visible) projector.screen.traverseVisible(part=>{
@@ -412,9 +419,11 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       renderer.clearDepth();
       renderer.render(staticScene,camera);
       renderer.render(leavesScene,camera);
+      mezz?.render(renderer,camera);
     } finally {renderer.autoClear=autoClear;}
   }
-  return {prepare,clear(){token++;setVisible(false);},render,
-    get photo(){return ready?fullPhoto:null;},
+  return {prepare,preloadFinish:(planPos,selected)=>mezz?.load({planPos,mezz:selected}),
+    loading(){token++;setVisible(false);},clear(){token++;displayed=false;setVisible(false);},render,
+    get photo(){return displayed?fullPhoto:null;},
     get poses(){return ready?visibleStates:undefined;}};
 }

@@ -48,7 +48,9 @@ function createDimensionPicker(data) {
       mesh = new THREE.Mesh(geometry, material);
     }
     const wallBox=!mesh && /^Wall (?:finish )?section$/.test(data.groups[group]?.[0]);
-    return {group, condition, box, mesh, wallBox, owner:owners.get(index)};
+    const owner=owners.get(index);
+    const glazing=owner?.surface==='glass' || data.groups[group]?.[0]==='Shower glass panel';
+    return {group, condition, box, mesh, wallBox, owner, glazing, laundry:data.conditions[condition].includes('laundry')};
   });
   let previousFile, previousStates, previousMask, visible;
   const point = new THREE.Vector3(), hits = [];
