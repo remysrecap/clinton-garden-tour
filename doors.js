@@ -78,6 +78,7 @@ function doorwayProjection() {
 function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView,getAlternate,save,legacyClosed,projector,onPosesChanged}) {
   const holder=document.getElementById('doorButtons');
   const mezz=typeof createMezzFinish==='function' ? createMezzFinish() : null;
+  const laundry=typeof createLaundryFinish==='function' ? createLaundryFinish() : null;
   const stateParam=new URLSearchParams(location.search).get('leaves') || '';
   let overrides=Object.fromEntries(stateParam.split(',').filter(k=>/^[\w-]+:[oc]$/.test(k)).map(k=>{
     const [id,s]=k.split(':');return [id,s==='c'?'closed':'open'];
@@ -224,7 +225,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       const useClosedHall=hallMatches && visibleStates.bedroom==='closed';
       const photographs=new Set();
       function loadProbe(name) {photographs.add(name);return probeTexture(name);}
-      const [hallPhoto,finishLayer]=await Promise.all([useClosedHall ? loadProbe('hall-glazed-closed') : null,mezz?.load(view)]);
+      const [hallPhoto,finishLayer]=await Promise.all([useClosedHall ? loadProbe('hall-glazed-closed') : null,mezz?.load(view),laundry?.load(view.creamLaundry)]);
       if(serial!==token)return;
       if(useClosedHall)baseStates.bedroom='closed';
       const baked=picker.configure(view.file,baseStates);
@@ -251,6 +252,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       if (serial!==token)return;
       resetMeshes();
       mezz?.set(finishLayer,parts,view.eye);
+      laundry?.set(view.creamLaundry,parts,view.eye,hallPhoto||view.photo);
       fullPhoto=hallPhoto;
       for(const [name,promise] of cachedProbes) {
         if(photographs.has(name))continue;
@@ -395,7 +397,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
   function render(renderer) {
     if (!displayed)return;
     if (ready) placeButtons();
-    if (!panelTextures.size){mezz?.render(renderer,camera);return;}
+    if (!panelTextures.size){laundry?.render(renderer,camera);mezz?.render(renderer,camera);return;}
     for (const scene of [staticScene,maskScene,leavesScene,scratch])scene.position.copy(view.eye).negate();
     for (const mask of screenMasks.values()) mask.visible=false;
     if (projector?.root.visible) projector.screen.traverseVisible(part=>{
@@ -419,10 +421,11 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       renderer.clearDepth();
       renderer.render(staticScene,camera);
       renderer.render(leavesScene,camera);
+      laundry?.render(renderer,camera);
       mezz?.render(renderer,camera);
     } finally {renderer.autoClear=autoClear;}
   }
-  return {prepare,preloadFinish:(planPos,selected)=>mezz?.load({planPos,mezz:selected}),
+  return {prepare,preloadFinish:(planPos,selected,creamLaundry)=>Promise.all([mezz?.load({planPos,mezz:selected}),laundry?.load(creamLaundry)]),
     loading(){token++;setVisible(false);},clear(){token++;displayed=false;setVisible(false);},render,
     get photo(){return displayed?fullPhoto:null;},
     get poses(){return ready?visibleStates:undefined;}};

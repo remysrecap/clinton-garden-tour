@@ -165,6 +165,7 @@ bathroomFinish.onchange=()=>setBathroom(bathroomFinish.value);
 bedroomLayout.onchange=()=>setBedroomLayout(bedroomLayout.value);
 laundryControl.checked=new URLSearchParams(location.search).get('laundry')==='show';
 const laundryViews=new Set(window.laundryViews||[]);
+const laundryStems=Array.from(laundryViews,file=>file.slice(0,-4));
 function laundryAsset(name){
     return !laundryControl.checked&&laundryViews.has(name)?name.replace('.jpg','-no-laundry.jpg'):name;
 }
@@ -174,6 +175,10 @@ function setHallDecor(show){
     if(requestedView||active)visit(requestedView||active,true);
 }
 hallDecorControl.onchange=()=>setHallDecor(hallDecorControl.checked);
+function creamLaundryVisible(file) {
+    return laundryControl.checked && kitchenFinish.value==='cream-marble' && !file.includes('-no-laundry') &&
+        (file.startsWith('corners/') || laundryStems.some(stem=>file===stem+'.jpg' || file.startsWith(stem+'-')));
+}
 function setLaundryVisibility(show){
     laundryControl.checked=show;
     const url=new URL(location.href);
@@ -235,11 +240,14 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  }requestedView=id;roomLeaves?.loading?.();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
- refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value==='mezz-house')]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value==='mezz-house',creamLaundryVisible(image))]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
  if(!keepHeading && bathroomFinish.value==='mezz-house' &&
     (id==='vanity' || (id==='bath' && new URLSearchParams(location.search).get('look')==='vanity-wall'))){
   const dx=621-p.pos[0],dy=369-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2(1.37-eye,step*Math.hypot(dx,dy));
+ }
+ if(!keepHeading && id==='living' && new URLSearchParams(location.search).get('look')==='laundry'){
+  yaw=Math.atan2(316-p.pos[0],p.pos[1]-325);pitch=-.13;
  }
  if(!keepHeading&&id==='king-door'&&new URLSearchParams(location.search).get('look')==='screen'){
   const dx=737-p.pos[0],dy=(oneBedroom()?591:461)-p.pos[1];
@@ -325,7 +333,7 @@ if (typeof createDoorControls==='function') {
    const otherBed=canFold && optionAsset('pan-'+active+(folded?'':'-closed')+'.jpg');
    const bedPose=canFold && optionData.renderVersions?.[otherBed]?.startsWith('p4k/') ? (folded?'up':'down') : null;
    return {file:showingFile,stop:active,planPos:[x,y],mezz:bathroomFinish.value==='mezz-house',bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
-    kitchen:kitchenFinish.value,photo:sphere.material.map,cream:kitchenFinish.value!=='original',one:oneBedroom()};
+    creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:kitchenFinish.value!=='original',one:oneBedroom()};
   },
   getAlternate(file) {
    const study=file.startsWith('study-renders/');
