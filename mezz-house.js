@@ -1,10 +1,14 @@
 // These camera-matched layers carry the finish through the doorway without
 // baking the hall furnishings, door positions or bedroom layout into the bath.
-function createMezzFinish() {
-  const folder='bath-designs/mezz-tiled-wall-v2/';
+function createBathroomFinish() {
+  const folders={
+    'mezz-house':'bath-designs/mezz-tiled-wall-v2/',
+    'plum-brass':'bath-designs/plum-brass-v1/'
+  };
   const step=.020955;
   const loader=new THREE.TextureLoader(), cache=new Map();
-  let manifest, active=null, surface=null, doorSurface=null;
+  const manifests=new Map();
+  let active=null, surface=null, doorSurface=null;
   const depthMaterial=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});
   const depthScene=new THREE.Scene(), photoScene=new THREE.Scene();
   const blocker=new THREE.Mesh(new THREE.BufferGeometry(),depthMaterial);
@@ -23,15 +27,18 @@ function createMezzFinish() {
   const opening=new THREE.Mesh(new THREE.PlaneGeometry(36*step,2.08),material);
   photoScene.add(room,opening);
   async function load(view) {
-    if (!view.mezz) return null;
-    manifest??=fetch(folder+'views.json').then(r=>{
+    const finish=view.bathroomFinish;
+    const folder=folders[finish];
+    if (!folder) return null;
+    if (!manifests.has(finish)) manifests.set(finish,fetch(folder+'views.json').then(r=>{
       if(!r.ok) throw Error('Bathroom finish index unavailable');
       return r.json();
-    }).catch(e=>{manifest=null;throw e;});
-    const key=view.planPos.join('_');
-    const entry=(await manifest)[key];
+    }).catch(e=>{manifests.delete(finish);throw e;}));
+    const eyeKey=view.planPos.join('_');
+    const entry=(await manifests.get(finish))[eyeKey];
     if (!entry) return null;
-    if (!cache.has(key)) cache.set(key,loader.loadAsync(folder+key+'.webp').then(texture=>{
+    const key=finish+':'+eyeKey;
+    if (!cache.has(key)) cache.set(key,loader.loadAsync(folder+eyeKey+'.webp').then(texture=>{
       texture.colorSpace=THREE.SRGBColorSpace;
       return {key,texture,inside:entry.inside};
     }).catch(e=>{cache.delete(key);throw e;}));

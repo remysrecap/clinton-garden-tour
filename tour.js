@@ -92,7 +92,7 @@ function floorDestinations(id){
 function kitchenOption(value){return value==='cream-marble'?'cream-marble':'original';}
 kitchenFinish.value=kitchenOption(new URLSearchParams(location.search).get('kitchen'));
 bedroomLayout.value=new URLSearchParams(location.search).get('layout')==='one-bedroom'?'one-bedroom':'two-bedroom';
-function bathFinish(value){return ['plaster-mosaic','mezz-house'].includes(value)?value:'original';}
+function bathFinish(value){return ['plaster-mosaic','mezz-house','plum-brass'].includes(value)?value:'original';}
 bathroomFinish.value=bathFinish(new URLSearchParams(location.search).get('bathroom'));
 studySelect.disabled=oneBedroom();
 hallDecorControl.checked=new URLSearchParams(location.search).get('hall-decor')!=='hide';
@@ -240,11 +240,11 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  }requestedView=id;roomLeaves?.loading?.();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
- refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value==='mezz-house',creamLaundryVisible(image))]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
- if(!keepHeading && bathroomFinish.value==='mezz-house' &&
+ refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value,creamLaundryVisible(image))]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ if(!keepHeading && ['mezz-house','plum-brass'].includes(bathroomFinish.value) &&
     (id==='vanity' || (id==='bath' && new URLSearchParams(location.search).get('look')==='vanity-wall'))){
   const dx=621-p.pos[0],dy=369-p.pos[1];
-  yaw=Math.atan2(dx,-dy);pitch=Math.atan2(1.37-eye,step*Math.hypot(dx,dy));
+  yaw=Math.atan2(dx,-dy);pitch=Math.atan2((bathroomFinish.value==='plum-brass'?1.57:1.37)-eye,step*Math.hypot(dx,dy));
  }
  if(!keepHeading && id==='living' && new URLSearchParams(location.search).get('look')==='laundry'){
   yaw=Math.atan2(316-p.pos[0],p.pos[1]-325);pitch=-.13;
@@ -332,7 +332,7 @@ if (typeof createDoorControls==='function') {
    const canFold=alternateViews.has(active)&&!oneBedroom()&&!studying()&&!regularDouble;
    const otherBed=canFold && optionAsset('pan-'+active+(folded?'':'-closed')+'.jpg');
    const bedPose=canFold && optionData.renderVersions?.[otherBed]?.startsWith('p4k/') ? (folded?'up':'down') : null;
-   return {file:showingFile,stop:active,planPos:[x,y],mezz:bathroomFinish.value==='mezz-house',bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
+   return {file:showingFile,stop:active,planPos:[x,y],bathroomFinish:bathroomFinish.value,bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
     creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:kitchenFinish.value!=='original',one:oneBedroom()};
   },
   getAlternate(file) {
