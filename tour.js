@@ -322,7 +322,42 @@ if(['localhost','127.0.0.1'].includes(location.hostname)){
   else refreshRoomLabels();
  },15000);
 }
-function textureFor(id){const url=asset(id);if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()??1);return t}).catch(e=>{cache.delete(url);throw e}));return cache.get(url)}
+const waterfallFolder='kitchen-designs/olive-waterfall/';
+const waterfallLoader=new THREE.ImageLoader();
+let waterfallManifest;
+
+async function applyWaterfall(id,texture){
+ if(!id.startsWith('kitchen-designs/olive-4k-'))return;
+ try{
+  waterfallManifest??=fetch(waterfallFolder+'views.json').then(response=>{
+   if(!response.ok)throw Error('Waterfall view index unavailable');
+   return response.json();
+  }).catch(error=>{waterfallManifest=undefined;throw error});
+  const placements=(await waterfallManifest)[id.split('/').pop()];
+  if(!placements?.length)return;
+  const images=await Promise.all(placements.map(patch=>waterfallLoader.loadAsync(waterfallFolder+patch.file)));
+  const photo=texture.image;
+  const composed=document.createElement('canvas');
+  composed.width=photo.width;composed.height=photo.height;
+  const context=composed.getContext('2d');
+  if(!context)return;
+  context.drawImage(photo,0,0);
+  placements.forEach(({x,y,width,height},index)=>context.drawImage(images[index],x,y,width,height));
+  texture.image=composed;
+  texture.needsUpdate=true;
+ }catch(error){console.warn('Waterfall update unavailable',error)}
+}
+
+function textureFor(id){
+ const url=asset(id);
+ if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(async texture=>{
+  await applyWaterfall(id,texture);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()??1);
+  return texture;
+ }).catch(error=>{cache.delete(url);throw error}));
+ return cache.get(url);
+}
 async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id);if(!points[id]&&!cornerPlan()[id]){
  id=optionData.corners?.two?.[id]?.near[0]||optionData.corners?.one?.[id]?.near[0]||id;
  id=currentStop(id);if(!points[id])return;
@@ -353,6 +388,11 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
     new URLSearchParams(location.search).get('look')==='shower-bench'){
   const dx=534-p.pos[0],dy=313-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2(.56-eye,step*Math.hypot(dx,dy));
+ }
+ if(!keepHeading && id==='kitchen' && oliveBrass() &&
+    new URLSearchParams(location.search).get('look')==='waterfall'){
+  const dx=409-p.pos[0],dy=406-p.pos[1];
+  yaw=Math.atan2(dx,-dy);pitch=Math.atan2(.64-eye,step*Math.hypot(dx,dy));
  }
  if(!keepHeading && (lookAtLaundry || (id==='living' && new URLSearchParams(location.search).get('look')==='laundry'))){
   yaw=Math.atan2(316-p.pos[0],p.pos[1]-325);pitch=-.13;
