@@ -39,7 +39,7 @@ const files=window.tourFiles||{};
 function asset(name){
  if(files[name])return files[name];
  const revision=window.tourOptions?.renderVersions?.[name];
- if(name.startsWith('kitchen-designs/olive-4k-'))return name+'?v=panorama-clarity-1';
+ if(name.startsWith('kitchen-designs/olive-4k-'))return name+'?v=panorama-clarity-2';
  if(name.startsWith('study-renders/'))return name+'?v='+(revision||'slim-wardrobe-2');
  if(name.startsWith('kitchen-designs/white-oak/'))return name+'?v=white-oak-fitted-corner-2';
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
