@@ -7,7 +7,7 @@
     <label class="settings-row"><span>Show dimensions</span><input type="checkbox" id="showDimensions" data-src="dimension-map.json?v=e926d2b17c3fff53" aria-describedby="dimensionHelp"></label>
     <p id="dimensionHelp" hidden></p>
     <label class="settings-row"><span>Apartment layout</span><select id="bedroomLayout" aria-label="Apartment layout"><option value="two-bedroom">Two bedrooms</option><option value="one-bedroom">One bedroom + closet</option></select></label>
-    <label class="settings-row"><span>Kitchen finish</span><select id="kitchenFinish" aria-label="Kitchen finish"><option value="original">Original</option><option value="cream-marble">Cream &amp; Marble</option><option value="white-oak">White, Oak &amp; Charcoal</option></select></label>
+    <label class="settings-row"><span>Kitchen finish</span><select id="kitchenFinish" aria-label="Kitchen finish"><option value="original">Original</option><option value="cream-marble">Cream &amp; Marble</option><option value="white-oak">White, Oak &amp; Charcoal</option><option value="olive-and-brass">Olive &amp; Brass</option></select></label>
     <label class="settings-row"><span>Counter stools</span><select id="kitchenStools" aria-label="Counter stools" hidden><option value="cornet">Cornet · 3 metal</option><option value="bertie">Bertie · 2 with backs</option></select></label>
     <label class="settings-row"><span>Bathroom finish</span><select id="bathroomFinish" aria-label="Bathroom finish"><option value="original">Original</option><option value="plaster-mosaic">Plaster &amp; Mosaic</option><option value="mezz-house">Mezz House</option><option value="plum-brass">Plum &amp; Aged Brass</option></select></label>
     <label class="settings-row"><span>Projector screen</span><select id="projectorScreen" aria-label="Projector screen"><option value="up">Up</option><option value="down">Down</option></select></label>
@@ -18,7 +18,25 @@
     <div class="settings-row"><span>Murphy bed</span><button id="fold" hidden>Close Murphy bed</button></div>
   </div>
   <div class="settings-row settings-zoom-footer"><span>Zoom</span><div class="settings-zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-</dialog><script src="settings.js?v=821ff8ef2b25ca46"></script><script src="three.js"></script><script src="laundry-views.js?v=b559defc746c241e"></script><script src="tour-options.js?v=bffeea9105ab9d7d"></script><script src="projector-occlusion.js?v=a68dee47b4d71ffb"></script><script src="projector.js?v=6411e3f61032b7de"></script><script>
+</dialog><script>(() => {
+  const finishes = document.getElementById('kitchenFinish');
+  const value = 'olive-and-brass';
+  const tour = './olive-and-brass.html';
+  if (new URLSearchParams(location.search).get('kitchen') === value) {
+    location.replace(tour);
+    return;
+  }
+  let previous = finishes.value;
+  finishes.addEventListener('change', event => {
+    if (finishes.value !== value) {
+      previous = finishes.value;
+      return;
+    }
+    event.stopImmediatePropagation();
+    finishes.value = previous;
+    location.assign(tour);
+  }, true);
+})();</script><script src="settings.js?v=821ff8ef2b25ca46"></script><script src="three.js"></script><script src="laundry-views.js?v=b559defc746c241e"></script><script src="tour-options.js?v=bffeea9105ab9d7d"></script><script src="projector-occlusion.js?v=a68dee47b4d71ffb"></script><script src="projector.js?v=6411e3f61032b7de"></script><script>
 if (!location.search && window.tourOptions?.renderVersions?.['pan-living-no-laundry-cream-marble-plaster-mosaic-plain-hall.jpg']?.startsWith('p4k/')) {
     const url = new URL(location.href);
     url.search = 'kitchen=cream-marble&bathroom=plaster-mosaic&hall-decor=hide';
