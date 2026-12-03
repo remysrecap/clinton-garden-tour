@@ -7,6 +7,12 @@ const sphere=new THREE.Mesh(new THREE.SphereGeometry(62,96,50),new THREE.MeshBas
 sphere.material.side=THREE.FrontSide;sphere.geometry.scale(-1,1,1);sphere.rotation.y=-Math.PI/2;
 sphere.renderOrder=-1;
 scene.add(sphere);
+const roomFinishSphere=new THREE.Mesh(sphere.geometry,new THREE.MeshBasicMaterial({
+ side:THREE.FrontSide,toneMapped:false,transparent:true,depthTest:false,depthWrite:false
+}));
+roomFinishSphere.rotation.copy(sphere.rotation);
+roomFinishSphere.visible=false;
+scene.add(roomFinishSphere);
 const projector=bedroomProjector(true);
 scene.add(projector.root);projector.root.visible=false;
 let framePending=false;
@@ -33,7 +39,7 @@ const files=window.tourFiles||{};
 function asset(name){
  if(files[name])return files[name];
  const revision=window.tourOptions?.renderVersions?.[name];
- if(name.startsWith('kitchen-designs/olive-4k-'))return name+'?v=olive-refined-1';
+ if(name.startsWith('kitchen-designs/olive-4k-'))return name+'?v=hall-and-plum-1';
  if(name.startsWith('study-renders/'))return name+'?v='+(revision||'slim-wardrobe-2');
  if(name.startsWith('kitchen-designs/white-oak/'))return name+'?v=white-oak-fitted-corner-2';
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
@@ -319,7 +325,15 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
  }requestedView=id;roomLeaves?.loading?.();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
- refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value,creamLaundryVisible(image))]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t,[bathLayer]=[]]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value,creamLaundryVisible(image))]);if(seq!==request)return;
+ roomLeaves?.clear();
+ // Keep the selected bathroom visible as soon as the camera changes. The alpha
+ // at the threshold still reveals the base panorama and the interactive door.
+ const interiorBath=bathroomFinish.value==='plum-brass'&&bathLayer?.inside;
+ roomFinishSphere.material.map=interiorBath?bathLayer.texture:null;
+ roomFinishSphere.material.needsUpdate=true;
+ roomFinishSphere.visible=Boolean(interiorBath);
+ sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
  if(!keepHeading&&whiteOak()&&id==='island')pitch=-.25;
  if(!keepHeading && ['mezz-house','plum-brass'].includes(bathroomFinish.value) &&
     (id==='vanity' || (id==='bath' && new URLSearchParams(location.search).get('look')==='vanity-wall'))){
@@ -413,7 +427,7 @@ if (typeof createDoorControls==='function') {
    const otherBed=canFold && optionAsset('pan-'+active+(folded?'':'-closed')+'.jpg');
    const bedPose=canFold && optionData.renderVersions?.[otherBed]?.startsWith('p4k/') ? (folded?'up':'down') : null;
    return {file:showingFile,stop:active,planPos:[x,y],bathroomFinish:bathroomFinish.value,bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
-    creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:creamMarble(),one:oneBedroom()};
+    directBathFinish:roomFinishSphere.visible,creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:creamMarble(),one:oneBedroom()};
   },
   getAlternate(file) {
    const study=file.startsWith('study-renders/');

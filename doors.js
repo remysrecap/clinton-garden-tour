@@ -251,7 +251,7 @@ function createDoorControls({toggleBed,canvas,preview,camera,requestDraw,getView
       }));
       if (serial!==token)return;
       resetMeshes();
-      bathroom?.set(finishLayer,parts,view.eye);
+      bathroom?.set(view.directBathFinish?null:finishLayer,parts,view.eye);
       laundry?.set(view.creamLaundry,parts,view.eye,hallPhoto||view.photo);
       fullPhoto=hallPhoto;
       for(const [name,promise] of cachedProbes) {
