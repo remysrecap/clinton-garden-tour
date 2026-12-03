@@ -18,28 +18,10 @@
     <div class="settings-row"><span>Murphy bed</span><button id="fold" hidden>Close Murphy bed</button></div>
   </div>
   <div class="settings-row settings-zoom-footer"><span>Zoom</span><div class="settings-zoom"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-</dialog><script>(() => {
-  const finishes = document.getElementById('kitchenFinish');
-  const value = 'olive-and-brass';
-  const tour = './olive-and-brass.html';
-  if (new URLSearchParams(location.search).get('kitchen') === value) {
-    location.replace(tour);
-    return;
-  }
-  let previous = finishes.value;
-  finishes.addEventListener('change', event => {
-    if (finishes.value !== value) {
-      previous = finishes.value;
-      return;
-    }
-    event.stopImmediatePropagation();
-    finishes.value = previous;
-    location.assign(tour);
-  }, true);
-})();</script><script src="settings.js?v=821ff8ef2b25ca46"></script><script src="three.js"></script><script src="laundry-views.js?v=b559defc746c241e"></script><script src="tour-options.js?v=bffeea9105ab9d7d"></script><script src="projector-occlusion.js?v=a68dee47b4d71ffb"></script><script src="projector.js?v=6411e3f61032b7de"></script><script>
+</dialog><script src="settings.js?v=821ff8ef2b25ca46"></script><script src="three.js"></script><script src="laundry-views.js?v=b559defc746c241e"></script><script src="tour-options.js?v=bffeea9105ab9d7d"></script><script src="projector-occlusion.js?v=a68dee47b4d71ffb"></script><script src="projector.js?v=6411e3f61032b7de"></script><script>
 if (!location.search && window.tourOptions?.renderVersions?.['pan-living-no-laundry-cream-marble-plaster-mosaic-plain-hall.jpg']?.startsWith('p4k/')) {
     const url = new URL(location.href);
     url.search = 'kitchen=cream-marble&bathroom=plaster-mosaic&hall-decor=hide';
     history.replaceState(null, '', url);
 }
-</script><script src="dimensions.js?v=f975b900a8352259"></script><script src="laundry-finish.js?v=432e4de3ecf8d595"></script><script src="mezz-house.js?v=plum-brass-v2"></script><script src="doors.js?v=plum-brass-v1"></script><script src="study-stops.js?v=0b6c57ae649bac6d"></script><script src="tour.js?v=white-oak-fitted-corner-2"></script></body></html>
+</script><script src="dimensions.js?v=f975b900a8352259"></script><script src="laundry-finish.js?v=432e4de3ecf8d595"></script><script src="mezz-house.js?v=plum-brass-v2"></script><script src="doors.js?v=plum-brass-v1"></script><script src="study-stops.js?v=0b6c57ae649bac6d"></script><script src="tour.js?v=olive-and-brass-4k-1"></script></body></html>
