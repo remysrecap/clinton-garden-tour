@@ -33,6 +33,7 @@ const files=window.tourFiles||{};
 function asset(name){
  if(files[name])return files[name];
  const revision=window.tourOptions?.renderVersions?.[name];
+ if(name.startsWith('kitchen-designs/olive-4k-'))return name+'?v=olive-refined-1';
  if(name.startsWith('study-renders/'))return name+'?v='+(revision||'slim-wardrobe-2');
  if(name.startsWith('kitchen-designs/white-oak/'))return name+'?v=white-oak-fitted-corner-2';
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
@@ -40,6 +41,7 @@ function asset(name){
 const rings=[],cache=new Map();let active='',requestedView='',request=0,yaw=0,pitch=-.20,awaiting=false;
 const alternateViews=new Set(['murphy','murphy-side','murphy-foot','murphy-entry','hall','terrace','garden-seat','garden-path','passage']);
 const laundryControl=$('showLaundry'),hallDecorControl=$('showHallDecor');
+const laundryDoorsButton=$('oliveLaundryDoors'),laundryDoorsRow=$('oliveLaundryDoorsRow');
 const kitchenFinish=$('kitchenFinish'),bedroomLayout=$('bedroomLayout'),bathroomFinish=$('bathroomFinish');
 const kitchenStools=$('kitchenStools');
 const whiteOakViews=new Set(['island','kitchen','sink-aisle']);
@@ -47,6 +49,8 @@ const whiteOak=()=>kitchenFinish.value==='white-oak';
 const oliveBrass=()=>kitchenFinish.value==='olive-and-brass';
 const oliveStops=new Set(["island","kitchen","sink-aisle","living","entry","dining","coat-closet","passage","hall","lounge","windows","sofa-end","king-door","murphy-entry","living-corner-nw","living-corner-ne","living-corner-se","living-corner-sw","dining-corner-nw","dining-corner-ne","dining-corner-se","dining-corner-sw","kitchen-corner-nw","kitchen-corner-ne","kitchen-corner-se","kitchen-corner-sw","entry-corner-nw","entry-corner-ne","entry-corner-se","entry-corner-sw","hall-corner-nw","hall-corner-ne","hall-corner-se","hall-corner-sw"]);
 const oliveNoLaundry=new Set(["island","kitchen","sink-aisle","living","entry","dining","coat-closet","lounge","windows","sofa-end","living-corner-ne","living-corner-se","dining-corner-ne","dining-corner-se","kitchen-corner-nw","kitchen-corner-ne","kitchen-corner-se","kitchen-corner-sw","entry-corner-nw","entry-corner-ne","entry-corner-se","entry-corner-sw"]);
+const oliveDoorStops=new Set(["coat-closet", "dining", "entry", "island", "kitchen", "kitchen-corner-sw", "living", "sink-aisle"]);
+let oliveLaundryDoorsOpen=new URLSearchParams(location.search).get('laundry-doors')==='open';
 function olivePanorama(id){
     if(!oliveBrass()||!oliveStops.has(id)||studyStop(id))return null;
     if(oneBedroom()){
@@ -54,7 +58,9 @@ function olivePanorama(id){
         const current=viewpoint(id);
         if(!base||!current||base.pos.some((value,index)=>value!==current.pos[index]))return null;
     }
-    const suffix=!laundryControl.checked&&oliveNoLaundry.has(id)?'-no-laundry':'';
+    let suffix='';
+    if(laundryControl.checked&&oliveLaundryDoorsOpen&&oliveDoorStops.has(id))suffix='-laundry-open';
+    if(!laundryControl.checked&&oliveNoLaundry.has(id))suffix='-no-laundry';
     return 'kitchen-designs/olive-4k-'+id+suffix+'.webp';
 }
 const creamMarble=()=>kitchenFinish.value==='cream-marble';
@@ -170,6 +176,7 @@ function setKitchen(value){
     saveOption('kitchen',kitchenFinish.value,'original');
     kitchenStools.hidden=!whiteOak();
     laundryControl.checked=readLaundryPreference();
+    syncLaundryDoors();
     const current=requestedView||active;
     if(whiteOak()&&!whiteOakViews.has(current))return visit('island');
     if(current)return visit(current,current!=='island');
@@ -208,7 +215,23 @@ function readLaundryPreference(){
     const preference=new URLSearchParams(location.search).get('laundry');
     return preference==='show'||((whiteOak()||oliveBrass())&&preference!=='hide');
 }
+function syncLaundryDoors(){
+    laundryDoorsRow.hidden=!oliveBrass()||!laundryControl.checked;
+    laundryDoorsButton.textContent=oliveLaundryDoorsOpen?'Close laundry doors':'Open laundry doors';
+}
+laundryDoorsButton.onclick=()=>{
+    oliveLaundryDoorsOpen=!oliveLaundryDoorsOpen;
+    saveOption('laundry-doors',oliveLaundryDoorsOpen?'open':'closed','closed');
+    syncLaundryDoors();
+    const current=requestedView||active;
+    if(oliveLaundryDoorsOpen){
+        const target=oliveDoorStops.has(current)&&olivePanorama(current)?current:'living';
+        return visit(target,false,true);
+    }
+    return visit(current||'living',true);
+};
 laundryControl.checked=readLaundryPreference();
+syncLaundryDoors();
 const laundryViews=new Set(window.laundryViews||[]);
 const laundryStems=Array.from(laundryViews,file=>file.slice(0,-4));
 function laundryAsset(name){
@@ -226,6 +249,7 @@ function creamLaundryVisible(file) {
 }
 function setLaundryVisibility(show){
     laundryControl.checked=show;
+    syncLaundryDoors();
     const url=new URL(location.href);
     if(show)url.searchParams.set('laundry','show');
     else if(whiteOak()||oliveBrass())url.searchParams.set('laundry','hide');
@@ -289,7 +313,7 @@ if(['localhost','127.0.0.1'].includes(location.hostname)){
  },15000);
 }
 function textureFor(id){const url=asset(id);if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()??1);return t}).catch(e=>{cache.delete(url);throw e}));return cache.get(url)}
-async function visit(id,keepHeading=false){id=currentStop(id);if(!points[id]&&!cornerPlan()[id]){
+async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id);if(!points[id]&&!cornerPlan()[id]){
  id=optionData.corners?.two?.[id]?.near[0]||optionData.corners?.one?.[id]?.near[0]||id;
  id=currentStop(id);if(!points[id])return;
  }requestedView=id;roomLeaves?.loading?.();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
@@ -302,7 +326,7 @@ async function visit(id,keepHeading=false){id=currentStop(id);if(!points[id]&&!c
   const dx=621-p.pos[0],dy=369-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2((bathroomFinish.value==='plum-brass'?1.57:1.37)-eye,step*Math.hypot(dx,dy));
  }
- if(!keepHeading && id==='living' && new URLSearchParams(location.search).get('look')==='laundry'){
+ if(!keepHeading && (lookAtLaundry || (id==='living' && new URLSearchParams(location.search).get('look')==='laundry'))){
   yaw=Math.atan2(316-p.pos[0],p.pos[1]-325);pitch=-.13;
  }
  if(!keepHeading&&id==='king-door'&&new URLSearchParams(location.search).get('look')==='screen'){
