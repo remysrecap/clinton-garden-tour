@@ -34,12 +34,17 @@ function asset(name){
  if(files[name])return files[name];
  const revision=window.tourOptions?.renderVersions?.[name];
  if(name.startsWith('study-renders/'))return name+'?v='+(revision||'slim-wardrobe-2');
+ if(name.startsWith('kitchen-designs/white-oak/'))return name+'?v=white-oak-fitted-corner-2';
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
 }
 const rings=[],cache=new Map();let active='',requestedView='',request=0,yaw=0,pitch=-.20,awaiting=false;
 const alternateViews=new Set(['murphy','murphy-side','murphy-foot','murphy-entry','hall','terrace','garden-seat','garden-path','passage']);
 const laundryControl=$('showLaundry'),hallDecorControl=$('showHallDecor');
 const kitchenFinish=$('kitchenFinish'),bedroomLayout=$('bedroomLayout'),bathroomFinish=$('bathroomFinish');
+const kitchenStools=$('kitchenStools');
+const whiteOakViews=new Set(['island','kitchen','sink-aisle']);
+const whiteOak=()=>kitchenFinish.value==='white-oak';
+const creamMarble=()=>kitchenFinish.value==='cream-marble';
 const optionData=window.tourOptions||{};
 const kitchenViews=new Set(optionData.kitchen||[]),layoutViews=new Set(optionData.layout||[]);
 const bathroomViews=new Set(optionData.bathroom||[]);
@@ -66,20 +71,26 @@ const studying=()=>!oneBedroom()&&studySelect.value!=='existing';
 const studyStop=id=>studying()?gardenStudyStops[id]:null;
 const studyCorners=Object.fromEntries(Object.entries(optionData.corners?.two||{}).filter(([,point])=>point.room!=='murphy'));
 const cornerPlan=()=>studying()?studyCorners:optionData.corners?.[oneBedroom()?'one':'two']||{};
-const viewpoint=id=>studyStop(id)||cornerPlan()[id]||(oneBedroom()?{...points[id],...optionData.rooms?.[id]}:points[id]);
+const viewpoint=id=>{
+    if(whiteOak()&&id==='island')return {...points.island,pos:[411,510],aim:[456,342]};
+    return studyStop(id)||cornerPlan()[id]||(oneBedroom()?{...points[id],...optionData.rooms?.[id]}:points[id]);
+};
 function cornerImage(id){
     if(!cornerPlan()[id])return null;
     if(!oneBedroom()&&(regularDouble||folded)&&['murphy','garden','hall'].includes(cornerPlan()[id].room))return null;
     const file='corners/pan-'+id+(laundryControl.checked?'':'-no-laundry')+
-        (oneBedroom()?'-one-bedroom':'')+(kitchenFinish.value!=='original'?'-cream-marble':'')+
+        (oneBedroom()?'-one-bedroom':'')+(creamMarble()?'-cream-marble':'')+
         (bathroomFinish.value!=='original'?'-plaster-mosaic':'')+
         (hallDecorControl.checked?'':'-plain-hall')+(doorPosition==='closed'?'-room-doors-closed':'')+'.jpg';
     return optionData.renderVersions?.[file]?file:null;
 }
+const retiredKingStops=new Set(['king','king-foot']);
+const currentStop=id=>retiredKingStops.has(id)?'king-door':id;
 const outdoors=id=>['terrace','garden-seat','garden-path'].includes(id)||id.startsWith('garden-corner-');
 function floorDestinations(id){
     const plan=cornerPlan();
-    const near=viewpoint(id).near.filter(k=>points[k]||cornerImage(k));
+    const links=id==='king-door'?['hall','king-side','terrace']:viewpoint(id).near;
+    const near=links.map(currentStop).filter(k=>k!==id&&(points[k]||cornerImage(k)));
     if(!plan[id]){
         for(const [key,p] of Object.entries(plan)){
             if(p.near[0]===id&&cornerImage(key))near.push(key);
@@ -87,10 +98,14 @@ function floorDestinations(id){
     }
     if(outdoors(id)&&!near.includes('murphy-side'))near.push('murphy-side');
     if(!oneBedroom()&&!studying()&&id==='murphy'&&!near.includes('terrace'))near.push('terrace');
-    return near;
+    return [...new Set(near)];
 }
-function kitchenOption(value){return value==='cream-marble'?'cream-marble':'original';}
-kitchenFinish.value=kitchenOption(new URLSearchParams(location.search).get('kitchen'));
+function kitchenOption(value){return ['cream-marble','white-oak'].includes(value)?value:'original';}
+function stoolOption(value){return value==='bertie'?'bertie':'cornet';}
+const initialKitchenParams=new URLSearchParams(location.search);
+kitchenFinish.value=kitchenOption(initialKitchenParams.get('kitchen'));
+kitchenStools.value=stoolOption(initialKitchenParams.get('stools'));
+kitchenStools.hidden=!whiteOak();
 bedroomLayout.value=new URLSearchParams(location.search).get('layout')==='one-bedroom'?'one-bedroom':'two-bedroom';
 function bathFinish(value){return ['plaster-mosaic','mezz-house','plum-brass'].includes(value)?value:'original';}
 bathroomFinish.value=bathFinish(new URLSearchParams(location.search).get('bathroom'));
@@ -98,7 +113,7 @@ studySelect.disabled=oneBedroom();
 hallDecorControl.checked=new URLSearchParams(location.search).get('hall-decor')!=='hide';
 function optionAsset(name){
     let chosen=laundryAsset(name);
-    const suffix=(oneBedroom()?'-one-bedroom':'')+(kitchenFinish.value!=='original'?'-cream-marble':'')+
+    const suffix=(oneBedroom()?'-one-bedroom':'')+(creamMarble()?'-cream-marble':'')+
         (bathroomFinish.value!=='original'?'-plaster-mosaic':'')+
         (hallDecorControl.checked?'':'-plain-hall')+(doorPosition==='closed'?'-room-doors-closed':'');
     const exact=chosen.replace('.jpg',suffix+'.jpg');
@@ -107,12 +122,12 @@ function optionAsset(name){
         const alternative=chosen.replace('.jpg','-one-bedroom.jpg');
         if(layoutViews.has(alternative))chosen=alternative;
     }
-    if(kitchenFinish.value!=='original'){
+    if(creamMarble()){
         const alternative=chosen.replace('.jpg','-cream-marble.jpg');
         if(kitchenViews.has(alternative))chosen=alternative;
     }
     if(bathroomFinish.value!=='original'){
-        const kitchenSuffix=kitchenFinish.value!=='original'&&!chosen.endsWith('-cream-marble.jpg')?'-cream-marble':'';
+        const kitchenSuffix=creamMarble()&&!chosen.endsWith('-cream-marble.jpg')?'-cream-marble':'';
         const preferred=chosen.replace('.jpg',kitchenSuffix+'-plaster-mosaic.jpg');
         const alternative=chosen.replace('.jpg','-plaster-mosaic.jpg');
         if(bathroomViews.has(preferred))chosen=preferred;
@@ -138,7 +153,17 @@ function saveOption(key,value,original){
 function setKitchen(value){
     kitchenFinish.value=kitchenOption(value);
     saveOption('kitchen',kitchenFinish.value,'original');
-    if(requestedView||active)visit(requestedView||active,true);
+    kitchenStools.hidden=!whiteOak();
+    laundryControl.checked=readLaundryPreference();
+    const current=requestedView||active;
+    if(whiteOak()&&!whiteOakViews.has(current))return visit('island');
+    if(current)return visit(current,current!=='island');
+}
+function setKitchenStools(value){
+    kitchenStools.value=stoolOption(value);
+    saveOption('stools',kitchenStools.value,'cornet');
+    const current=requestedView||active;
+    if(whiteOak())return whiteOakViews.has(current)?visit(current,true):visit('island');
 }
 function setBathroom(value){
     bathroomFinish.value=bathFinish(value);
@@ -149,7 +174,7 @@ function refreshRoomLabels(){
     const current=requestedView||active;
     const rooms=$('rooms');
     rooms.replaceChildren();
-    for(const id of Object.keys(points))rooms.add(new Option(viewpoint(id).label,id));
+    for(const id of Object.keys(points))if(!retiredKingStops.has(id))rooms.add(new Option(viewpoint(id).label,id));
     for(const [id,p] of Object.entries(cornerPlan()))if(cornerImage(id))rooms.add(new Option(p.label,id));
     if(current)rooms.value=current;
 }
@@ -161,9 +186,14 @@ function setBedroomLayout(value){
     if(requestedView||active)visit(requestedView||active);
 }
 kitchenFinish.onchange=()=>setKitchen(kitchenFinish.value);
+kitchenStools.onchange=()=>setKitchenStools(kitchenStools.value);
 bathroomFinish.onchange=()=>setBathroom(bathroomFinish.value);
 bedroomLayout.onchange=()=>setBedroomLayout(bedroomLayout.value);
-laundryControl.checked=new URLSearchParams(location.search).get('laundry')==='show';
+function readLaundryPreference(){
+    const preference=new URLSearchParams(location.search).get('laundry');
+    return preference==='show'||(whiteOak()&&preference!=='hide');
+}
+laundryControl.checked=readLaundryPreference();
 const laundryViews=new Set(window.laundryViews||[]);
 const laundryStems=Array.from(laundryViews,file=>file.slice(0,-4));
 function laundryAsset(name){
@@ -183,6 +213,7 @@ function setLaundryVisibility(show){
     laundryControl.checked=show;
     const url=new URL(location.href);
     if(show)url.searchParams.set('laundry','show');
+    else if(whiteOak())url.searchParams.set('laundry','hide');
     else url.searchParams.delete('laundry');
     history.replaceState(null,'',url);
     visit(requestedView||active,true);
@@ -201,6 +232,9 @@ async function toggleMurphyBed(){
 }
 $('fold').onclick=toggleMurphyBed;
 const step=.020955,eye=1.60;
+// Keep the garden-to-bedroom circle at the door it passes through.
+const doorwayTurns={'king-door:terrace':[791,456],'terrace:king-door':[810.5,478.5],
+                    'garden-path:king-door':[782,449]};
 const turns={"living:lounge": [204.0, 481.0], "living:entry": [327.9, 422.4], "living:kitchen": [346.0, 373.0], "living:windows": [78.8, 357.3], "living:dining": [220.0, 349.0], "living:sofa-end": [265.0, 439.0], "living:coat-closet": [401.0, 477.0], "lounge:living": [308.0, 419.0], "lounge:windows": [142.9, 482.0], "lounge:sofa-end": [265.0, 439.0], "entry:living": [354.0, 448.0], "entry:kitchen": [379.0, 407.0], "entry:hall": [581.0, 454.0], "entry:island": [465.0, 463.0], "entry:coat-closet": [401.0, 477.0], "entry:passage": [535.0, 443.0], "kitchen:entry": [429.3, 480.5], "kitchen:living": [308.0, 419.0], "kitchen:dining": [220.0, 349.0], "kitchen:island": [435.0, 448.7], "kitchen:sink-aisle": [411.0, 345.0], "hall:entry": [433.0, 479.0], "hall:bath": [596.3, 402.0], "hall:king": [632.0, 425.0], "hall:murphy": [595.0, 511.0], "hall:island": [465.0, 463.0], "hall:murphy-foot": [610.6, 507.4], "hall:vanity": [596.3, 390.0], "hall:passage": [535.0, 443.0], "hall:king-door": [649.4, 432.2], "hall:murphy-entry": [605.0, 524.0], "bath:hall": [596.3, 397.0], "bath:vanity": [597.0, 351.0], "king:king-side": [779.0, 389.0], "king:hall": [641.1, 418.4], "king:terrace": [791.0, 456.0], "king:king-foot": [730.0, 430.0], "king:king-door": [657.1, 434.3], "king:garden-path": [817.0, 450.0], "king-side:king": [695.0, 481.0], "king-side:king-foot": [730.0, 430.0], "murphy:murphy-side": [768.0, 602.0], "murphy:hall": [599.0, 519.0], "murphy:murphy-foot": [710.0, 596.0], "murphy:murphy-entry": [605.0, 524.0], "murphy-side:murphy": [649.0, 605.0], "murphy-side:terrace": [791.0, 545.0], "murphy-side:murphy-foot": [710.0, 596.0], "murphy-side:garden-seat": [886.5, 541.5], "terrace:king": [810.5, 478.5], "terrace:murphy-side": [804.0, 545.0], "terrace:king-foot": [778.0, 503.2], "terrace:garden-seat": [900.0, 516.0], "terrace:garden-path": [867.0, 481.0], "windows:living": [308.0, 419.0], "windows:lounge": [218.0, 465.0], "windows:dining": [219.4, 345.0], "dining:living": [308.0, 419.0], "dining:windows": [76.0, 371.0], "dining:kitchen": [388.0, 370.0], "dining:sofa-end": [265.0, 439.0], "island:entry": [433.0, 479.0], "island:kitchen": [377.2, 378.9], "island:hall": [581.0, 454.0], "island:coat-closet": [401.0, 477.0], "king-foot:king": [695.0, 481.0], "king-foot:king-side": [779.0, 389.0], "king-foot:terrace": [784.1, 489.2], "king-foot:king-door": [659.0, 423.0], "murphy-foot:murphy": [649.0, 605.0], "murphy-foot:murphy-side": [768.0, 602.0], "murphy-foot:hall": [638.1, 511.0], "murphy-foot:murphy-entry": [636.3, 534.6], "garden-seat:terrace": [836.0, 546.0], "garden-seat:murphy-side": [805.9, 588.0], "garden-seat:garden-path": [860.5, 487.2], "vanity:bath": [573.0, 359.0], "vanity:hall": [596.3, 397.0], "sofa-end:lounge": [218.0, 465.0], "sofa-end:living": [308.0, 419.0], "sofa-end:dining": [220.0, 349.0], "sink-aisle:kitchen": [388.0, 370.0], "sink-aisle:island": [427.7, 381.6], "coat-closet:entry": [433.0, 479.0], "coat-closet:living": [338.7, 421.6], "coat-closet:island": [465.0, 463.0], "passage:hall": [581.0, 454.0], "passage:entry": [433.0, 479.0], "king-door:king": [701.3, 467.8], "king-door:king-foot": [730.0, 430.0], "king-door:hall": [578.4, 440.2], "garden-path:garden-seat": [900.0, 516.0], "garden-path:terrace": [836.0, 546.0], "garden-path:king": [782.0, 449.0], "murphy-entry:hall": [581.0, 454.0], "murphy-entry:murphy": [649.0, 605.0], "murphy-entry:murphy-foot": [629.6, 557.9]};
 let localRefresh, refreshAt=-Infinity;
 async function refreshLocalRenders(){
@@ -213,6 +247,10 @@ async function refreshLocalRenders(){
  return localRefresh;
 }
 function panoramaFile(id){
+ if(whiteOak()&&whiteOakViews.has(id)){
+   const laundry=laundryControl.checked?'':'-no-laundry';
+   return 'kitchen-designs/white-oak/'+kitchenStools.value+'-'+id+laundry+'.webp';
+ }
  if(studyStop(id)){
    const suffix=doorPosition==='closed'?'-doors-closed':'';
    return 'study-renders/'+studySelect.value+'-'+id+suffix+'.webp';
@@ -234,13 +272,14 @@ if(['localhost','127.0.0.1'].includes(location.hostname)){
  },15000);
 }
 function textureFor(id){const url=asset(id);if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()??1);return t}).catch(e=>{cache.delete(url);throw e}));return cache.get(url)}
-async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
+async function visit(id,keepHeading=false){id=currentStop(id);if(!points[id]&&!cornerPlan()[id]){
  id=optionData.corners?.two?.[id]?.near[0]||optionData.corners?.one?.[id]?.near[0]||id;
- if(!points[id])return;
+ id=currentStop(id);if(!points[id])return;
  }requestedView=id;roomLeaves?.loading?.();measurements?.clear();stopGlide();const seq=++request;awaiting=true;requestDraw();$('instruction').textContent='Loading '+viewpoint(id).label+'…';
  try{await refreshLocalRenders();if(seq!==request)return;
  if(cornerPlan()[id]&&!cornerImage(id)){id=cornerPlan()[id].near[0];requestedView=id}
  refreshRoomLabels();const image=panoramaFile(id),requestedUrl=asset(image);const [t]=await Promise.all([textureFor(image),roomLeaves?.preloadFinish?.(viewpoint(id).pos,bathroomFinish.value,creamLaundryVisible(image))]);if(seq!==request)return;roomLeaves?.clear();sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ if(!keepHeading&&whiteOak()&&id==='island')pitch=-.25;
  if(!keepHeading && ['mezz-house','plum-brass'].includes(bathroomFinish.value) &&
     (id==='vanity' || (id==='bath' && new URLSearchParams(location.search).get('look')==='vanity-wall'))){
   const dx=621-p.pos[0],dy=369-p.pos[1];
@@ -264,12 +303,12 @@ async function visit(id,keepHeading=false){if(!points[id]&&!cornerPlan()[id]){
  $('spots').replaceChildren();rings.length=0;
  for(const next of floorDestinations(id)){
   const enter=outdoors(id)&&next==='murphy-side';
-  const pt=enter?[787,543]:(!studyStop(id)&&!studyStop(next)&&!oneBedroom()&&turns[id+':'+next])||viewpoint(next).pos;
+  const pt=enter?[787,543]:(whiteOak()&&next==='island'?viewpoint(next).pos:null)||(!studyStop(id)&&!studyStop(next)&&!oneBedroom()&&(doorwayTurns[id+':'+next]||turns[id+':'+next]))||viewpoint(next).pos;
   const el=document.createElement('button');
   el.className=enter?'garden-bedroom-link':'hotspot';
   const label=enter?(oneBedroom()?'Enter bedroom':'Enter second bedroom'):viewpoint(next).label;
   if(enter)el.textContent=label;
-  el.setAttribute('aria-label',label);el.onclick=()=>visit(next,!enter&&!cornerPlan()[next]);
+  el.setAttribute('aria-label',label);el.onclick=()=>visit(next,!enter&&!cornerPlan()[next]&&!(whiteOak()&&next==='island'));
   $('spots').append(el);
   rings.push([el,new THREE.Vector3((pt[0]-p.pos[0])*step,(enter?.98:.02)-eye,(pt[1]-p.pos[1])*step)]);
  }
@@ -333,7 +372,7 @@ if (typeof createDoorControls==='function') {
    const otherBed=canFold && optionAsset('pan-'+active+(folded?'':'-closed')+'.jpg');
    const bedPose=canFold && optionData.renderVersions?.[otherBed]?.startsWith('p4k/') ? (folded?'up':'down') : null;
    return {file:showingFile,stop:active,planPos:[x,y],bathroomFinish:bathroomFinish.value,bedPose,eye:new THREE.Vector3((x-510)*step,eye,(y-400)*step),
-    creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:kitchenFinish.value!=='original',one:oneBedroom()};
+    creamLaundry:creamLaundryVisible(showingFile),kitchen:kitchenFinish.value,photo:sphere.material.map,cream:creamMarble(),one:oneBedroom()};
   },
   getAlternate(file) {
    const study=file.startsWith('study-renders/');
@@ -377,7 +416,7 @@ const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hid
 function visitFromHash(){
  let id=location.hash.slice(1);
  if(studying()&&optionData.corners?.two?.[id]?.room==='murphy')id='murphy';
- visit(Object.hasOwn(points,id)||cornerPlan()[id]?id:'living');
+ visit(Object.hasOwn(points,id)||cornerPlan()[id]?id:whiteOak()?'island':'living');
 }
 addEventListener('hashchange',visitFromHash);
 visitFromHash();requestDraw();
