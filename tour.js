@@ -44,7 +44,8 @@ function asset(name){
  if(name.startsWith('kitchen-designs/white-oak/'))return name+'?v=white-oak-fitted-corner-2';
  return revision?.startsWith('p4k/')?revision:(window.previewMedia?.[name]||name+'?v='+(revision||'20261126-doorway-oak'));
 }
-const rings=[],cache=new Map();let active='',requestedView='',request=0,yaw=0,pitch=-.20,awaiting=false;
+const rings=[],cache=new Map();
+const nearby=$('nearbyViews'),nearbyList=$('nearbyViewList');let active='',requestedView='',request=0,yaw=0,pitch=-.20,awaiting=false;
 const alternateViews=new Set(['murphy','murphy-side','murphy-foot','murphy-entry','hall','terrace','garden-seat','garden-path','passage']);
 const laundryControl=$('showLaundry'),hallDecorControl=$('showHallDecor');
 const laundryDoorsButton=$('oliveLaundryDoors'),laundryDoorsRow=$('oliveLaundryDoorsRow');
@@ -116,7 +117,10 @@ const currentStop=id=>retiredKingStops.has(id)?'king-door':id;
 const outdoors=id=>['terrace','garden-seat','garden-path'].includes(id)||id.startsWith('garden-corner-');
 function floorDestinations(id){
     const plan=cornerPlan();
-    const links=id==='king-door'?['hall','king-side','terrace']:viewpoint(id).near;
+    const links=id==='king-door'?['hall','king-side','terrace']:[...viewpoint(id).near];
+    if(id==='island')links.push('sink-aisle');
+    // Approaching the bath offers one entrance. The vanity is a stop inside.
+    if(id==='hall'&&(links.includes('vanity')))links.splice(links.indexOf('vanity'),1);
     const near=links.map(currentStop).filter(k=>k!==id&&(points[k]||cornerImage(k)));
     if(!plan[id]){
         for(const [key,p] of Object.entries(plan)){
@@ -356,6 +360,9 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
  }
  const clearance=oneBedroom()||studyStop(id)?'':id.startsWith('king')?' · About 28 in beside the mattress':id.startsWith('murphy')?(regularDouble?' · Double bed':folded?' · Murphy bed up':' · About 44 in across the walkway'):'';$('place').textContent=(!oneBedroom()&&regularDouble?p.label.replace('Murphy bedroom','Small bedroom').replace('Murphy bed','double bed'):p.label)+clearance;history.replaceState(null,'','#'+id);$('rooms').value=id;$('instruction').textContent='Tap a floor circle to move · Drag to look around';
  $('spots').replaceChildren();rings.length=0;
+ nearbyList.replaceChildren();
+ nearby.open=false;
+ let destinations=0;
  for(const next of floorDestinations(id)){
   const enter=outdoors(id)&&next==='murphy-side';
   const pt=enter?[787,543]:(whiteOak()&&next==='island'?viewpoint(next).pos:null)||(!studyStop(id)&&!studyStop(next)&&!oneBedroom()&&(doorwayTurns[id+':'+next]||turns[id+':'+next]))||viewpoint(next).pos;
@@ -363,11 +370,26 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
   el.className=enter?'garden-bedroom-link':'hotspot';
   const label=enter?(oneBedroom()?'Enter bedroom':'Enter second bedroom'):viewpoint(next).label;
   if(enter)el.textContent=label;
-  el.setAttribute('aria-label',label);el.onclick=()=>visit(next,!enter&&!cornerPlan()[next]&&!(whiteOak()&&next==='island'));
+  const corner=Boolean(cornerPlan()[next]);
+  const doorway=enter||next==='bath'||next==='king-door'||Boolean(doorwayTurns[id+':'+next]);
+  const visitNext=()=>visit(next,!enter&&!corner&&next!=='bath'&&!(whiteOak()&&next==='island'));
+  el.setAttribute('aria-label',label);el.onclick=visitNext;
+  el.hidden=true;
   $('spots').append(el);
-  rings.push([el,new THREE.Vector3((pt[0]-p.pos[0])*step,(enter?.98:.02)-eye,(pt[1]-p.pos[1])*step)]);
+  const position=new THREE.Vector3((pt[0]-p.pos[0])*step,(enter?.98:.02)-eye,(pt[1]-p.pos[1])*step);
+  rings.push({el,position,priority:doorway?0:corner?2:1,distance:position.lengthSq(),wide:enter});
+  if(!corner){
+      const link=document.createElement('button');
+      link.type='button';
+      link.textContent=label;
+      link.onclick=()=>{nearby.open=false;visitNext()};
+      nearbyList.append(link);
+      destinations++;
+  }
  }
 
+ rings.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
+ nearby.hidden=!destinations;
  roomLeaves?.prepare();
  }catch(e){if(seq===request){awaiting=false;requestDraw();$('instruction').textContent='View unavailable. Choose another room.'}}}
 refreshRoomLabels();$('rooms').onchange=async e=>{const id=e.target.value;if($('settings').open&&$('settings').matches(':modal'))await closeSettings();return visit(id)};
@@ -462,8 +484,30 @@ function resize(){
 new ResizeObserver(resize).observe(preview);
 window.addEventListener('resize',resize);
 resize();
-const tmp=new THREE.Vector3();function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
- for(const [el,pos] of rings){tmp.copy(pos).project(cam);el.hidden=awaiting||tmp.z<0||tmp.z>1||Math.abs(tmp.x)>1||Math.abs(tmp.y)>1;el.style.left=(tmp.x+1)*50+'%';el.style.top=(1-tmp.y)*50+'%'}
+const tmp=new THREE.Vector3();
+function layoutFloorCircles(){
+ const shown=[];
+ const width=preview.clientWidth,height=preview.clientHeight;
+ for(const ring of rings){
+  const {el,position,wide}=ring;
+  tmp.copy(position).project(cam);
+  const x=(tmp.x+1)*width/2,y=(1-tmp.y)*height/2;
+  const padding=wide?96:27;
+  const allowed=!awaiting&&tmp.z>=-1&&tmp.z<=1&&x>=padding&&x<=width-padding&&y>=55&&y<=height-62&&shown.length<(width<640?4:5);
+  const overlaps=allowed&&shown.some(other=>{
+      const dx=x-other.x,dy=y-other.y;
+      const spacing=wide||other.wide?115:65;
+      return (dx/spacing)**2+(dy/54)**2<1;
+  });
+  el.hidden=!allowed||overlaps;
+  if(el.hidden)continue;
+  shown.push({x,y,wide});
+  el.style.left=x+'px';
+  el.style.top=y+'px';
+ }
+}
+function draw(){framePending=false;if(document.hidden)return;advanceGlide(performance.now());cam.lookAt(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));cam.updateMatrixWorld();
+ layoutFloorCircles();
  const basePhoto=sphere.material.map;
  if(roomLeaves?.photo)sphere.material.map=roomLeaves.photo;
  renderer.render(scene,cam);sphere.material.map=basePhoto;
