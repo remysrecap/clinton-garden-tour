@@ -3,7 +3,7 @@
 function createBathroomFinish() {
   const folders={
     'mezz-house':'bath-designs/mezz-tiled-wall-v2/',
-    'plum-brass':'bath-designs/plum-wainscoting/'
+    'plum-brass':'bath-designs/plum-teak-bench/'
   };
   const step=.020955;
   const loader=new THREE.TextureLoader(), cache=new Map();

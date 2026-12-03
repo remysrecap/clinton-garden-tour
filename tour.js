@@ -349,6 +349,11 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
   const dx=544-p.pos[0],dy=394-p.pos[1];
   yaw=Math.atan2(dx,-dy);pitch=Math.atan2(1.21-eye,step*Math.hypot(dx,dy));
  }
+ if(!keepHeading && bathroomFinish.value==='plum-brass' && ['bath','vanity'].includes(id) &&
+    new URLSearchParams(location.search).get('look')==='shower-bench'){
+  const dx=534-p.pos[0],dy=313-p.pos[1];
+  yaw=Math.atan2(dx,-dy);pitch=Math.atan2(.56-eye,step*Math.hypot(dx,dy));
+ }
  if(!keepHeading && (lookAtLaundry || (id==='living' && new URLSearchParams(location.search).get('look')==='laundry'))){
   yaw=Math.atan2(316-p.pos[0],p.pos[1]-325);pitch=-.13;
  }
