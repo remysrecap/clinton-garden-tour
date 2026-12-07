@@ -329,7 +329,7 @@ let waterfallManifest;
 async function applyWaterfall(id,texture){
  if(!id.startsWith('kitchen-designs/olive-4k-'))return;
  try{
-  waterfallManifest??=fetch(waterfallFolder+'views.json').then(response=>{
+  waterfallManifest??=fetch(waterfallFolder+'views.json?v=curved-upper-2').then(response=>{
    if(!response.ok)throw Error('Kitchen view index unavailable');
    return response.json();
   }).catch(error=>{waterfallManifest=undefined;throw error});
@@ -374,6 +374,9 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
  roomFinishSphere.visible=Boolean(interiorBath);
  sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
  if(!keepHeading&&whiteOak()&&id==='island')pitch=-.25;
+ if(!keepHeading && id==='kitchen' && oliveBrass() && new URLSearchParams(location.search).get('look')==='cabinet-end'){
+  yaw=1.16;pitch=.14;
+ }
  if(!keepHeading && ['mezz-house','plum-brass'].includes(bathroomFinish.value) &&
     (id==='vanity' || (id==='bath' && new URLSearchParams(location.search).get('look')==='vanity-wall'))){
   const dx=621-p.pos[0],dy=369-p.pos[1];
