@@ -329,7 +329,7 @@ let waterfallManifest;
 async function applyWaterfall(id,texture){
  if(!id.startsWith('kitchen-designs/olive-4k-'))return;
  try{
-  waterfallManifest??=fetch(waterfallFolder+'views.json?v=rug-and-entry-1').then(response=>{
+  waterfallManifest??=fetch(waterfallFolder+'views.json?v=clover-lilypad-1').then(response=>{
    if(!response.ok)throw Error('Kitchen view index unavailable');
    return response.json();
   }).catch(error=>{waterfallManifest=undefined;throw error});
