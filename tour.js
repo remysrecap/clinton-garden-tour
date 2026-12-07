@@ -137,6 +137,7 @@ const initialKitchenParams=new URLSearchParams(location.search);
 kitchenFinish.value=kitchenOption(initialKitchenParams.get('kitchen'));
 kitchenStools.value=stoolOption(initialKitchenParams.get('stools'));
 kitchenStools.hidden=!whiteOak();
+    $('hallFinishPicker').hidden=!oliveBrass();
 bedroomLayout.value=new URLSearchParams(location.search).get('layout')==='one-bedroom'?'one-bedroom':'two-bedroom';
 function bathFinish(value){return ['plaster-mosaic','mezz-house','plum-brass'].includes(value)?value:'original';}
 bathroomFinish.value=bathFinish(new URLSearchParams(location.search).get('bathroom'));
@@ -185,6 +186,7 @@ function setKitchen(value){
     kitchenFinish.value=kitchenOption(value);
     saveOption('kitchen',kitchenFinish.value,'original');
     kitchenStools.hidden=!whiteOak();
+    $('hallFinishPicker').hidden=!oliveBrass();
     laundryControl.checked=readLaundryPreference();
     syncLaundryDoors();
     const current=requestedView||active;
@@ -329,7 +331,7 @@ let waterfallManifest;
 async function applyWaterfall(id,texture){
  if(!id.startsWith('kitchen-designs/olive-4k-'))return;
  try{
-  waterfallManifest??=fetch(waterfallFolder+'views.json?v=clover-lilypad-1').then(response=>{
+  waterfallManifest??=fetch(waterfallFolder+'views.json?v=hall-finish-2').then(response=>{
    if(!response.ok)throw Error('Kitchen view index unavailable');
    return response.json();
   }).catch(error=>{waterfallManifest=undefined;throw error});
@@ -348,10 +350,13 @@ async function applyWaterfall(id,texture){
  }catch(error){console.warn('Kitchen update unavailable',error)}
 }
 
+function finishFor(id){return id.startsWith('kitchen-designs/olive-4k-')?hallFinishes.control.value:'paint';}
+function textureKey(id){return asset(id)+'|'+finishFor(id);}
 function textureFor(id){
- const url=asset(id);
- if(!cache.has(url))cache.set(url,loader.loadAsync(url).then(async texture=>{
+ const finish=finishFor(id),url=textureKey(id);
+ if(!cache.has(url))cache.set(url,loader.loadAsync(asset(id)).then(async texture=>{
   await applyWaterfall(id,texture);
+  await hallFinishes.apply(id,texture,finish);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=Math.min(8,renderer.capabilities?.getMaxAnisotropy?.()??1);
   return texture;
@@ -372,10 +377,11 @@ async function visit(id,keepHeading=false,lookAtLaundry=false){id=currentStop(id
  roomFinishSphere.material.map=interiorBath?bathLayer.texture:null;
  roomFinishSphere.material.needsUpdate=true;
  roomFinishSphere.visible=Boolean(interiorBath);
- sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===asset(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
+ sphere.material.map=t;sphere.material.needsUpdate=true;showingUrl=requestedUrl;showingFile=image;active=id;awaiting=false;positionProjector(id);updateBedButton(id);for(const [k,v] of cache){if(cache.size<=4)break;if(k===textureKey(image))continue;cache.delete(k);v.then(old=>{if(old!==sphere.material.map)old.dispose()}).catch(()=>{})}const p=viewpoint(id);if(!keepHeading){yaw=Math.atan2(p.aim[0]-p.pos[0],p.pos[1]-p.aim[1]);pitch=id.startsWith('murphy')?-.32:-.20}
  if(!keepHeading&&whiteOak()&&id==='island')pitch=-.25;
  if(!keepHeading && oliveBrass()){
   const look=new URLSearchParams(location.search).get('look');
+  if(id==='passage' && look==='hall-wall'){yaw=1.44;pitch=-.13;}
   if(id==='entry-corner-nw' && look==='entry-bench'){yaw=2.31;pitch=-.50;}
   if(id==='living' && look==='rug'){yaw=-1.56;pitch=-.38;}
  }
@@ -578,3 +584,8 @@ function visitFromHash(){
 addEventListener('hashchange',visitFromHash);
 visitFromHash();requestDraw();
 
+
+hallFinishes.control.addEventListener('change',()=>{
+ const url=new URL(location.href);url.searchParams.set('hall-finish',hallFinishes.control.value);history.replaceState(null,'',url);
+ if(oliveBrass()&&(requestedView||active))visit(requestedView||active,true);
+});
