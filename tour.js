@@ -322,7 +322,7 @@ if(['localhost','127.0.0.1'].includes(location.hostname)){
   else refreshRoomLabels();
  },15000);
 }
-const waterfallFolder='kitchen-designs/olive-waterfall/';
+const waterfallFolder='kitchen-designs/olive-furniture/';
 const waterfallLoader=new THREE.ImageLoader();
 let waterfallManifest;
 
@@ -330,7 +330,7 @@ async function applyWaterfall(id,texture){
  if(!id.startsWith('kitchen-designs/olive-4k-'))return;
  try{
   waterfallManifest??=fetch(waterfallFolder+'views.json').then(response=>{
-   if(!response.ok)throw Error('Waterfall view index unavailable');
+   if(!response.ok)throw Error('Kitchen view index unavailable');
    return response.json();
   }).catch(error=>{waterfallManifest=undefined;throw error});
   const placements=(await waterfallManifest)[id.split('/').pop()];
@@ -345,7 +345,7 @@ async function applyWaterfall(id,texture){
   placements.forEach(({x,y,width,height},index)=>context.drawImage(images[index],x,y,width,height));
   texture.image=composed;
   texture.needsUpdate=true;
- }catch(error){console.warn('Waterfall update unavailable',error)}
+ }catch(error){console.warn('Kitchen update unavailable',error)}
 }
 
 function textureFor(id){
@@ -569,3 +569,4 @@ function visitFromHash(){
 }
 addEventListener('hashchange',visitFromHash);
 visitFromHash();requestDraw();
+
